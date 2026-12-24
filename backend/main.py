@@ -1,5 +1,10 @@
-
+import json
 from datetime import datetime, timezone
+
+from backend.diagnostics import get_diagnostics
+from backend.health_analyzer import analyze_health
+from backend.report_generator import save_report
+
 
 PROJECT_NAME = "OpsPilot AI"
 PROJECT_VERSION = "1.0.0"
@@ -9,23 +14,28 @@ def get_health_status():
     return {
         "application": PROJECT_NAME,
         "version": PROJECT_VERSION,
-        "status": "healthy",
+        "status": "running",
         "mode": "offline",
         "timestamp": datetime.now(timezone.utc).isoformat()
     }
 
 
 def main():
-    health = get_health_status()
+    print("=" * 60)
+    print("OPSPILOT AI 1.0.0")
+    print("Infrastructure Diagnostic Platform")
+    print("=" * 60)
 
-    print("=" * 50)
-    print("Welcome to OpsPilot AI")
-    print("=" * 50)
+    report = get_diagnostics()
+    report["health_analysis"] = analyze_health(report)
 
-    for key, value in health.items():
-        print(f"{key.capitalize()}: {value}")
+    print(json.dumps(report, indent=4))
 
-    print("=" * 50)
+    report_path = save_report(report)
+
+    print("=" * 60)
+    print(f"Report saved: {report_path}")
+    print("=" * 60)
 
 
 if __name__ == "__main__":

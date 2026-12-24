@@ -40,3 +40,7 @@ kubeconfig.yaml
 # Operating system
 .DS_Store
 Thumbs.db
+
+
+# Diagnostic reports
+reports/
