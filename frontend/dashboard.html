@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OpsPilot AI Dashboard</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f5f7fa;
+            color: #172033;
+            margin: 0;
+            padding: 25px;
+        }
+
+        .dashboard {
+            max-width: 1100px;
+            margin: auto;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border: 1px solid #dce1e7;
+            border-radius: 12px;
+        }
+
+        .value {
+            font-size: 32px;
+            font-weight: bold;
+            margin: 20px 0;
+        }
+
+        .progress {
+            height: 8px;
+            background: #e9ecef;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .bar {
+            height: 100%;
+            width: 0;
+            background: #198754;
+            transition: width 0.4s;
+        }
+
+        .diagnostics {
+            margin-top: 25px;
+        }
+
+        .item {
+            display: flex;
+            justify-content: space-between;
+            gap: 15px;
+            padding: 14px 0;
+            border-bottom: 1px solid #eeeeee;
+        }
+
+        .success {
+            color: #198754;
+        }
+
+        .warning {
+            color: #b7791f;
+        }
+
+        .critical {
+            color: #dc3545;
+        }
+
+        button {
+            background: #172033;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: wait;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="dashboard">
+
+    <div class="header">
+        <div>
+            <h1>OpsPilot AI 1.0.0</h1>
+            <p>Infrastructure Monitoring Dashboard</p>
+        </div>
+
+        <button id="refresh" onclick="loadDashboard()">
+            Refresh
+        </button>
+    </div>
+
+    <h3>
+        Infrastructure Health:
+        <span id="health">Loading...</span>
+    </h3>
+
+    <div class="metrics">
+
+        <div class="card">
+            <h3>CPU Usage</h3>
+            <div class="value" id="cpu">--%</div>
+            <div class="progress">
+                <div class="bar" id="cpu-bar"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>RAM Usage</h3>
+            <div class="value" id="memory">--%</div>
+            <div class="progress">
+                <div class="bar" id="memory-bar"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Highest Disk Usage</h3>
+            <div class="value" id="disk">--%</div>
+            <div class="progress">
+                <div class="bar" id="disk-bar"></div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="card diagnostics">
+        <h2>Infrastructure Diagnostics</h2>
+        <div id="checks">Loading diagnostics...</div>
+    </div>
+
+    <p id="updated"></p>
+
+</div>
+
+<script>
+    function updateMetric(id, value, warning = 80) {
+        const label = document.getElementById(id);
+        const bar = document.getElementById(id + "-bar");
+
+        if (!Number.isFinite(value)) {
+            label.textContent = "N/A";
+            bar.style.width = "0%";
+            return;
+        }
+
+        label.textContent = value.toFixed(1) + "%";
+        bar.style.width = Math.max(0, Math.min(100, value)) + "%";
+
+        bar.style.background =
+            value >= 90 ? "#dc3545" :
+            value >= warning ? "#d99b28" :
+            "#198754";
+    }
+
+    async function loadDashboard() {
+        const button = document.getElementById("refresh");
+        button.disabled = true;
+
+        try {
+            const response = await fetch("/api/v1/diagnostics");
+
+            if (!response.ok) {
+                throw new Error("API unavailable");
+            }
+
+            const report = await response.json();
+
+            updateMetric(
+                "cpu",
+                report.cpu?.data?.cpu_usage_percent,
+                70
+            );
+
+            updateMetric(
+                "memory",
+                report.memory?.data?.ram_usage_percent
+            );
+
+            const disks = report.disk?.data || [];
+
+            const usage = disks
+                .map(disk => disk.usage_percent)
+                .filter(Number.isFinite);
+
+            updateMetric(
+                "disk",
+                usage.length ? Math.max(...usage) : null
+            );
+
+            const health = document.getElementById("health");
+
+            const status =
+                report.health_analysis?.overall_health || "UNKNOWN";
+
+            health.textContent = status;
+
+            health.className =
+                status === "NORMAL" ? "success" :
+                status === "CRITICAL" ? "critical" :
+                "warning";
+
+            const collectors = {
+                system: "System Information",
+                cpu: "CPU Diagnostics",
+                memory: "Memory Diagnostics",
+                disk: "Disk Monitoring",
+                network: "Network Information",
+                processes: "Process Monitoring",
+                uptime: "System Uptime"
+            };
+
+            const checks = document.getElementById("checks");
+
+            checks.replaceChildren();
+
+            for (const [key, name] of Object.entries(collectors)) {
+                const success = report[key]?.status === "SUCCESS";
+
+                const row = document.createElement("div");
+                row.className = "item";
+
+                const title = document.createElement("span");
+                title.textContent = name;
+
+                const result = document.createElement("span");
+
+                result.textContent = success ? "SUCCESS" : "FAILED";
+                result.className = success ? "success" : "critical";
+
+                row.append(title, result);
+                checks.appendChild(row);
+            }
+
+            document.getElementById("updated").textContent =
+                "Last updated: " + new Date().toLocaleString();
+
+        } catch (error) {
+            document.getElementById("health").textContent =
+                "API UNAVAILABLE";
+
+            document.getElementById("checks").textContent =
+                "Unable to collect infrastructure diagnostics.";
+
+            updateMetric("cpu", null);
+            updateMetric("memory", null);
+            updateMetric("disk", null);
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    loadDashboard();
+</script>
+
+</body>
+</html>
