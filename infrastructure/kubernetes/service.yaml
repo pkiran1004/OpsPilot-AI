@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: Service
+
+metadata:
+  name: opspilot-ai
+  namespace: opspilot
+
+spec:
+  type: ClusterIP
+
+  selector:
+    app: opspilot-ai
+
+  ports:
+
+    - name: http
+
+      port: 8000
+
+      targetPort: http
+
+      protocol: TCP

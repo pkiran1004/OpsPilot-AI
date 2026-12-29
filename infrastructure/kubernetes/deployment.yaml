@@ -1,0 +1,121 @@
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: opspilot-ai
+  namespace: opspilot
+
+  labels:
+    app: opspilot-ai
+
+spec:
+  replicas: 1
+
+  strategy:
+    type: Recreate
+
+  selector:
+    matchLabels:
+      app: opspilot-ai
+
+  template:
+
+    metadata:
+      labels:
+        app: opspilot-ai
+
+    spec:
+
+      automountServiceAccountToken: false
+
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+
+        seccompProfile:
+          type: RuntimeDefault
+
+      containers:
+
+        - name: opspilot-ai
+
+          image: opspilot-ai:1.0.0
+
+          imagePullPolicy: Never
+
+          ports:
+            - name: http
+              containerPort: 8000
+
+          envFrom:
+            - configMapRef:
+                name: opspilot-config
+
+            - secretRef:
+                name: opspilot-secret
+
+          resources:
+
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+
+            limits:
+              cpu: "1000m"
+              memory: "768Mi"
+
+          securityContext:
+
+            allowPrivilegeEscalation: false
+
+            capabilities:
+              drop:
+                - ALL
+
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+
+            periodSeconds: 5
+            failureThreshold: 20
+
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+          volumeMounts:
+
+            - name: data
+              mountPath: /app/data
+
+            - name: reports
+              mountPath: /app/reports
+
+      volumes:
+
+        - name: data
+
+          persistentVolumeClaim:
+            claimName: opspilot-data
+
+        - name: reports
+
+          persistentVolumeClaim:
+            claimName: opspilot-reports

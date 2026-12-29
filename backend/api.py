@@ -4,7 +4,8 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Depends, Query
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
-
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from backend.system_info import get_system_info
 from backend.cpu_monitor import get_cpu_info
 from backend.memory_monitor import get_memory_info
@@ -210,3 +211,19 @@ def diagnostic_record(
         record,
         include_report=True
     )
+@app.get("/ready")
+def readiness(db: Session = Depends(get_db)):
+
+    try:
+        db.execute(text("SELECT 1"))
+
+    except SQLAlchemyError:
+
+        raise HTTPException(
+            status_code=503,
+            detail="Database unavailable"
+        )
+
+    return {
+        "status": "ready"
+    }
