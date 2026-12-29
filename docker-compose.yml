@@ -1,0 +1,45 @@
+services:
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    image: opspilot-ai:1.0.0
+
+    container_name: opspilot-ai
+
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:8001:8000"
+
+    environment:
+      OPSPILOT_DB_PATH: /app/data/opspilot.db
+      OPSPILOT_JWT_SECRET: ${OPSPILOT_JWT_SECRET:?Configure JWT secret in .env}
+
+    volumes:
+      - opspilot_data:/app/data
+      - opspilot_reports:/app/reports
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    networks:
+      - opspilot_network
+
+volumes:
+
+  opspilot_data:
+    name: opspilot_data
+
+  opspilot_reports:
+    name: opspilot_reports
+
+networks:
+
+  opspilot_network:
+    driver: bridge
