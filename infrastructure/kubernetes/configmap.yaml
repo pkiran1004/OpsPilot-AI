@@ -8,3 +8,5 @@ metadata:
 data:
   OPSPILOT_DB_PATH: "/app/data/opspilot.db"
   PYTHONUNBUFFERED: "1"
+  OPSPILOT_KUBE_MODE: "incluster"
+  OPSPILOT_KUBE_NAMESPACE: "opspilot"

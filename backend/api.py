@@ -17,6 +17,9 @@ from backend.diagnostics import get_diagnostics
 from backend.health_analyzer import analyze_health
 
 from backend.database import get_db, init_db
+from backend.kubernetes_api import (
+    router as kubernetes_router
+)
 
 from backend.auth import (
     router as auth_router,
@@ -46,7 +49,7 @@ app = FastAPI(
 )
 
 app.include_router(auth_router)
-
+app.include_router(kubernetes_router)
 
 @app.get("/")
 def root():

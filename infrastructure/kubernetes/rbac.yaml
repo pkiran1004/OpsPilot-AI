@@ -1,0 +1,52 @@
+apiVersion: v1
+kind: ServiceAccount
+
+metadata:
+  name: opspilot-reader
+  namespace: opspilot
+
+---
+
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+
+metadata:
+  name: opspilot-read-only
+  namespace: opspilot
+
+rules:
+
+  - apiGroups: [""]
+    resources:
+      - pods
+      - events
+    verbs:
+      - get
+      - list
+
+  - apiGroups: ["apps"]
+    resources:
+      - deployments
+    verbs:
+      - get
+      - list
+
+---
+
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+
+metadata:
+  name: opspilot-read-only-binding
+  namespace: opspilot
+
+subjects:
+
+  - kind: ServiceAccount
+    name: opspilot-reader
+    namespace: opspilot
+
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: opspilot-read-only

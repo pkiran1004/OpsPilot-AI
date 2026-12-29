@@ -1,0 +1,87 @@
+apiVersion: v1
+kind: Pod
+
+metadata:
+  name: lab-crashloop
+  namespace: opspilot
+
+spec:
+  restartPolicy: Always
+  automountServiceAccountToken: false
+
+  containers:
+
+    - name: crash-container
+
+      image: opspilot-ai:1.0.0-k8s-monitoring
+      imagePullPolicy: Never
+
+      command:
+        - python
+        - "-c"
+        - "raise SystemExit(1)"
+
+      resources:
+        limits:
+          cpu: "100m"
+          memory: "64Mi"
+
+---
+
+apiVersion: v1
+kind: Pod
+
+metadata:
+  name: lab-imagepull
+  namespace: opspilot
+
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+
+  containers:
+
+    - name: image-container
+
+      image: registry.invalid/opspilot/nonexistent:demo
+      imagePullPolicy: Always
+
+      resources:
+        limits:
+          cpu: "100m"
+          memory: "64Mi"
+
+---
+
+apiVersion: v1
+kind: Pod
+
+metadata:
+  name: lab-oomkilled
+  namespace: opspilot
+
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+
+  containers:
+
+    - name: memory-container
+
+      image: opspilot-ai:1.0.0-k8s-monitoring
+      imagePullPolicy: Never
+
+      command:
+        - python
+        - "-c"
+        - "data=bytearray(96*1024*1024); data[::4096]=b'x'*(len(data)//4096)"
+
+      resources:
+
+        requests:
+          cpu: "50m"
+          memory: "16Mi"
+
+        limits:
+          cpu: "100m"
+          memory: "48Mi"

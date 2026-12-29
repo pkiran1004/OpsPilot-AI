@@ -26,7 +26,8 @@ spec:
 
     spec:
 
-      automountServiceAccountToken: false
+      serviceAccountName: opspilot-reader
+      automountServiceAccountToken: true
 
       securityContext:
         runAsNonRoot: true
@@ -41,7 +42,7 @@ spec:
 
         - name: opspilot-ai
 
-          image: opspilot-ai:1.0.0
+          image: opspilot-ai:1.0.0-k8s-monitoring
 
           imagePullPolicy: Never
 
