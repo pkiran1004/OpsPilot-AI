@@ -1,0 +1,86 @@
+[
+    {
+        "id": "CPU-001",
+        "title": "High CPU Utilization",
+        "keywords": ["cpu", "processor", "high load", "cpu throttling"],
+        "possible_cause": "Increased workload, inefficient processes or insufficient CPU capacity.",
+        "checks": [
+            "Identify CPU-intensive processes.",
+            "Review recent deployments and traffic.",
+            "Check CPU requests, limits and throttling."
+        ],
+        "recommendation": "Investigate sustained utilization before optimizing or scaling."
+    },
+    {
+        "id": "MEM-001",
+        "title": "Memory Exhaustion",
+        "keywords": ["memory", "ram", "oom", "oomkilled", "memory leak"],
+        "possible_cause": "Memory leaks, excessive workload or insufficient memory limits.",
+        "checks": [
+            "Review memory utilization trends.",
+            "Inspect application memory consumption.",
+            "Check container memory limits and termination reasons."
+        ],
+        "recommendation": "Identify the source of memory growth before adjusting limits."
+    },
+    {
+        "id": "DISK-001",
+        "title": "Disk Space Exhaustion",
+        "keywords": ["disk", "storage", "disk full", "no space left"],
+        "possible_cause": "Growing logs, temporary files or excessive application data.",
+        "checks": [
+            "Inspect filesystem utilization.",
+            "Identify large files and directories.",
+            "Review log retention policies."
+        ],
+        "recommendation": "Remove only approved unnecessary files or expand storage when justified."
+    },
+    {
+        "id": "K8S-001",
+        "title": "Kubernetes CrashLoopBackOff",
+        "keywords": ["crashloopbackoff", "crash", "crashing", "restart"],
+        "possible_cause": "Application startup failure, configuration error or resource exhaustion.",
+        "checks": [
+            "Review pod events.",
+            "Inspect current and previous container logs.",
+            "Validate application configuration and exit codes."
+        ],
+        "recommendation": "Correct the confirmed startup failure and verify the deployment."
+    },
+    {
+        "id": "K8S-002",
+        "title": "Kubernetes ImagePullBackOff",
+        "keywords": ["imagepullbackoff", "errimagepull", "image pull", "registry"],
+        "possible_cause": "Invalid image reference, registry connectivity or authentication problem.",
+        "checks": [
+            "Verify image repository and tag.",
+            "Inspect pod events.",
+            "Verify authorized registry access."
+        ],
+        "recommendation": "Correct the image reference or registry configuration."
+    },
+    {
+        "id": "K8S-003",
+        "title": "Kubernetes Pending Pod",
+        "keywords": ["pending", "unschedulable", "scheduling"],
+        "possible_cause": "Insufficient resources, unavailable storage or scheduling constraints.",
+        "checks": [
+            "Inspect scheduler events.",
+            "Review resource requests and available capacity.",
+            "Check PVC status and scheduling constraints."
+        ],
+        "recommendation": "Resolve the confirmed scheduling or storage constraint."
+    },
+    {
+        "id": "CICD-001",
+        "title": "CI/CD Pipeline Failure",
+        "keywords": ["jenkins", "pipeline", "github actions", "build failure"],
+        "possible_cause": "Failing tests, unavailable dependencies or incorrect pipeline configuration.",
+        "checks": [
+            "Identify the failed pipeline stage.",
+            "Review relevant build logs.",
+            "Validate dependencies and configuration."
+        ],
+        "recommendation": "Resolve the failing stage and rerun the pipeline."
+    }
+]

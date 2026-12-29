@@ -1,225 +1,286 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>OpsPilot AI Dashboard</title>
-
-    <style>
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: Arial, sans-serif;
-            background: #f5f7fa;
-            color: #172033;
-            margin: 0;
-            padding: 25px;
-        }
-
-        .dashboard {
-            max-width: 1100px;
-            margin: auto;
-        }
-
-        .header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 15px;
-            margin-bottom: 25px;
-        }
-
-        .metrics {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 20px;
-        }
-
-        .card {
-            background: white;
-            padding: 25px;
-            border: 1px solid #dce1e7;
-            border-radius: 12px;
-        }
-
-        .value {
-            font-size: 32px;
-            font-weight: bold;
-            margin: 20px 0;
-        }
-
-        .progress {
-            height: 8px;
-            background: #e9ecef;
-            border-radius: 10px;
-            overflow: hidden;
-        }
-
-        .bar {
-            height: 100%;
-            width: 0;
-            background: #198754;
-            transition: width 0.4s;
-        }
-
-        .diagnostics {
-            margin-top: 25px;
-        }
-
-        .item {
-            display: flex;
-            justify-content: space-between;
-            gap: 15px;
-            padding: 14px 0;
-            border-bottom: 1px solid #eeeeee;
-        }
-
-        .success {
-            color: #198754;
-        }
-
-        .warning {
-            color: #b7791f;
-        }
-
-        .critical {
-            color: #dc3545;
-        }
-
-        button {
-            background: #172033;
-            color: white;
-            border: none;
-            padding: 12px 20px;
-            border-radius: 8px;
-            cursor: pointer;
-        }
-
-        button:disabled {
-            opacity: 0.5;
-            cursor: wait;
-        }
-
-        input {
-    width: 100%;
-    max-width: 350px;
-    padding: 12px;
-    margin-top: 8px;
-    border: 1px solid #dce1e7;
-    border-radius: 6px;
-    font-size: 15px;
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0a1220">
+<title>OpsPilot AI Dashboard</title>
+<style>
+:root {
+    color-scheme: dark;
+    --bg: #0a1220;
+    --surface: #111e2e;
+    --subtle: #0c1727;
+    --border: #24354b;
+    --text: #eaf1f8;
+    --muted: #9bacc4;
+    --primary: #57d7ca;
+    --focus: #81e7dc;
+    --green: #65dba5;
+    --amber: #f2bd65;
+    --red: #ff8292;
+    font: 15px/1.5 "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
 }
-
-#login-panel {
-    margin-bottom: 20px;
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+    margin: 0; color: var(--text); min-height: 100vh;
+    background: radial-gradient(ellipse at 83% 0%, #14334a 0%, transparent 44%),
+                radial-gradient(ellipse at 4% 32%, #13253e 0%, transparent 32%), var(--bg);
 }
-
-#login-message {
-    color: #dc3545;
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: wait; opacity: .65; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--focus); outline-offset: 3px;
 }
-    </style>
+a { color: var(--primary); }
+.dashboard { max-width: 1200px; margin: auto; padding: 24px 30px 38px; }
+.header {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    margin-bottom: 28px; border-bottom: 1px solid var(--border); padding-bottom: 20px;
+}
+.brand { display: flex; align-items: center; gap: 13px; }
+.brand-mark {
+    height: 43px; width: 43px; flex-shrink: 0; display: grid; place-items: center;
+    color: #091c22; font-weight: 850; font-size: 17px; letter-spacing: -.07em;
+    background: linear-gradient(145deg, #a5f4df, #3bbdac); border-radius: 12px;
+    box-shadow: 0 0 22px #50d8c626;
+}
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 21px; letter-spacing: -.035em; line-height: 1.2; }
+h2 { font-size: 19px; letter-spacing: -.025em; line-height: 1.3; }
+h3 { font-size: 14px; font-weight: 600; }
+.brand p, .muted, .footnote { color: var(--muted); font-size: 13px; }
+.header-actions, .actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.session { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.session::before { content: ""; width: 8px; height: 8px; background: #60718a; border-radius: 50%; }
+.session.connected::before { background: var(--green); box-shadow: 0 0 9px #65dba555; }
+.session.connected { color: var(--green); }
+button {
+    display: inline-flex; justify-content: center; align-items: center; gap: 8px;
+    border-radius: 8px; min-height: 41px; padding: 9px 15px; border: 1px solid transparent;
+    background: var(--primary); color: #092328; font-weight: 700;
+    transition: background .18s, border-color .18s, transform .18s, box-shadow .18s;
+}
+button:not(:disabled):hover { background: #a0f1e5; box-shadow: 0 4px 18px #4cd6c322; }
+button:not(:disabled):active { transform: translateY(1px); }
+button.secondary { background: #152638; color: var(--text); border-color: #30455f; }
+button.secondary:not(:disabled):hover { background: #20364d; }
+button .spinner { display: none; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; }
+button.is-busy .spinner { display: inline-block; animation: spin .7s linear infinite; }
+button.is-busy .idle-label { display: none; }
+button .busy-label { display: none; }
+button.is-busy .busy-label { display: inline; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes appear { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes shimmer { 0% { background-position: 150% 0; } 100% { background-position: -50% 0; } }
+.card {
+    min-width: 0; background: linear-gradient(135deg, #142335 0%, var(--surface) 75%);
+    border: 1px solid var(--border); border-radius: 14px; padding: 22px;
+    box-shadow: 0 7px 24px #030a1529;
+}
+#login-panel { max-width: 440px; margin: clamp(34px, 10vh, 100px) auto; padding: 32px; animation: appear .35s ease both; }
+#login-panel h2 { font-size: 25px; margin-bottom: 6px; }
+#login-panel form { display: grid; gap: 16px; margin-top: 24px; }
+label { display: block; color: #ccd8e7; font-size: 13px; font-weight: 650; margin-bottom: 7px; }
+input, select, textarea {
+    min-width: 0; width: 100%; color: var(--text); background: #0b1726;
+    border: 1px solid #33465d; border-radius: 8px; padding: 11px 13px;
+}
+input::placeholder, textarea::placeholder { color: #8395ac; }
+#login-message { color: var(--red); margin-top: 14px; overflow-wrap: anywhere; }
+#login-message:empty { display: none; }
+#workspace { animation: appear .35s ease both; }
+.overview { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 18px; flex-wrap: wrap; }
+.overview h2 { font-size: 26px; }
+.health-line { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 13px; margin-top: 7px; }
+#health { font-size: 12px; font-weight: 750; border: 1px solid currentColor; border-radius: 5px; padding: 2px 8px; }
+#updated { font-size: 12px; color: var(--muted); text-align: right; }
+.metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; margin-bottom: 20px; }
+.metric { position: relative; overflow: hidden; }
+.metric h3 { color: #b9c7da; }
+.metric-meta { display: flex; align-items: center; justify-content: space-between; }
+.metric-symbol {
+    display: inline-flex; justify-content: center; align-items: center; width: 37px; height: 32px;
+    color: #a7eae2; border-radius: 7px; background: #163544; border: 1px solid #22515c;
+    font-size: 10px; font-weight: 800; letter-spacing: .04em;
+}
+.value { font-size: clamp(31px, 4vw, 42px); letter-spacing: -.045em; line-height: 1.2; font-weight: 720; margin: 17px 0 12px; font-variant-numeric: tabular-nums; }
+.progress { height: 8px; background: #27384b; border-radius: 20px; overflow: hidden; }
+.bar { height: 100%; width: 0; background: var(--green); border-radius: inherit; transition: width .65s cubic-bezier(.22,.61,.36,1), background .2s; }
+.metric-note { display: flex; justify-content: space-between; margin-top: 8px; color: var(--muted); font-size: 11px; }
+.is-loading .metric .progress { background: linear-gradient(90deg, #263a4e 20%, #426075 45%, #263a4e 70%); background-size: 250% 100%; animation: shimmer 1.2s linear infinite; }
+.is-loading .metric .bar { opacity: .35; }
+.is-loading #checks { opacity: .58; transition: opacity .2s; }
+.diagnostics { margin-top: 20px; }
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.section-head p { color: var(--muted); font-size: 13px; margin-top: 4px; }
+#checks { min-height: 36px; }
+.item { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid #26384b; padding: 12px 0; animation: appear .25s ease both; }
+.item:last-child { border-bottom: 0; padding-bottom: 0; }
+.item > span:last-child { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 720; letter-spacing: .035em; }
+.item > span:last-child::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.success { color: var(--green); }
+.warning { color: var(--amber); }
+.critical { color: var(--red); }
+#ai-panel { border-color: #2f5360; }
+#ai-panel .section-head { margin-bottom: 18px; }
+.assistant-title { display: flex; gap: 11px; align-items: center; }
+.assistant-mark { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 10px; background: #153a43; color: #9eece1; font-weight: 800; font-size: 15px; border: 1px solid #315f66; }
+#ai-chat-form { display: grid; gap: 13px; }
+#ai-source { width: min(100%, 345px); }
+#ai-question { resize: vertical; min-height: 104px; width: 100%; padding: 13px 15px; line-height: 1.55; }
+.question-label { display: flex; align-items: center; justify-content: space-between; }
+#question-count { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.prompt-list { display: flex; flex-wrap: wrap; gap: 7px; }
+.prompt-list button { color: #aacbd4; background: #112737; border: 1px solid #2c4558; padding: 6px 10px; min-height: 31px; border-radius: 7px; font-size: 12px; font-weight: 500; }
+.prompt-list button:not(:disabled):hover { color: var(--text); background: #1c384a; }
+#ai-answer {
+    white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.75 "Segoe UI", system-ui, Arial, sans-serif;
+    color: #dbeaf5; padding: 17px; margin: 17px 0 0; background: #0b1726; border: 1px solid #30455d; border-radius: 9px;
+}
+#ai-answer[data-state="loading"] { border-color: #3b7b80; background: linear-gradient(95deg, #0d2030 15%, #173444 45%, #0d2030 78%); background-size: 250% 100%; animation: shimmer 1.5s linear infinite; }
+#ai-answer[data-state="error"] { color: var(--red); border-color: #75424f; }
+#ai-answer[data-state="complete"] { border-left: 3px solid var(--primary); animation: appear .25s ease both; }
+.footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); margin-top: 22px; }
+@media (max-width: 720px) {
+    .dashboard { padding: 16px; }
+    .header { flex-wrap: wrap; gap: 12px; margin-bottom: 20px; padding-bottom: 15px; }
+    .header-actions { width: 100%; }
+    .session { margin-right: auto; }
+    .metrics { grid-template-columns: 1fr; gap: 10px; }
+    .card { padding: 17px; }
+    #login-panel { padding: 24px; margin-top: 30px; }
+    .overview h2 { font-size: 22px; }
+    .value { font-size: 34px; margin-top: 11px; }
+    #updated { text-align: left; }
+    .footer { align-items: flex-start; flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+</style>
 </head>
-
 <body>
-
 <div class="dashboard">
-
-    <div class="header">
-        <div>
-            <h1>OpsPilot AI 1.0.0</h1>
-            <p>Infrastructure Monitoring Dashboard</p>
+    <header class="header">
+        <div class="brand">
+            <div class="brand-mark" aria-hidden="true">OP</div>
+            <div><h1>OpsPilot AI</h1><p>Infrastructure monitoring · v1.0.0</p></div>
         </div>
+        <div class="header-actions">
+            <span class="session" id="session-status" role="status">Signed out</span>
+            <button class="secondary" id="refresh" type="button" onclick="loadDashboard()" disabled>
+                <span class="spinner" aria-hidden="true"></span><span class="idle-label">Refresh</span><span class="busy-label">Refreshing</span>
+            </button>
+            <button class="secondary" id="logout-button" type="button" hidden>Sign out</button>
+        </div>
+    </header>
 
-        <button id="refresh" onclick="loadDashboard()">
-            Refresh
-        </button>
-    </div>
-<div class="card" id="login-panel">
-    <h2>Login to OpsPilot AI</h2>
+    <section class="card" id="login-panel">
+        <h2>Sign in to OpsPilot</h2>
+        <p class="muted">Access infrastructure diagnostics and the troubleshooting assistant.</p>
+        <form id="login-form">
+            <div>
+                <label for="username">Username</label>
+                <input id="username" name="username" type="text" autocomplete="username" required placeholder="Enter your username">
+            </div>
+            <div>
+                <label for="password">Password</label>
+                <input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Enter your password">
+            </div>
+            <button type="submit"><span class="spinner" aria-hidden="true"></span><span class="idle-label">Sign in</span><span class="busy-label">Signing in</span></button>
+        </form>
+        <p id="login-message" role="alert"></p>
+    </section>
 
-    <form id="login-form">
-        <p>
-            <label for="username">Username</label>
-            <br>
-            <input
-                id="username"
-                name="username"
-                type="text"
-                autocomplete="username"
-                required
-            >
-        </p>
-
-        <p>
-            <label for="password">Password</label>
-            <br>
-            <input
-                id="password"
-                name="password"
-                type="password"
-                autocomplete="current-password"
-                required
-            >
-        </p>
-
-        <button type="submit">Sign In</button>
-    </form>
-
-    <p id="login-message"></p>
+    <main id="workspace" hidden>
+        <section class="overview">
+            <div>
+                <h2>Infrastructure Overview</h2>
+                <p class="health-line">Infrastructure Health <span id="health" role="status">Loading...</span></p>
+            </div>
+            <p id="updated" role="status"></p>
+        </section>
+        <div class="metrics">
+            <article class="card metric">
+                <div class="metric-meta"><h3>CPU Usage</h3><span class="metric-symbol" aria-hidden="true">CPU</span></div>
+                <div class="value" id="cpu">--%</div>
+                <div class="progress" aria-hidden="true"><div class="bar" id="cpu-bar"></div></div>
+                <div class="metric-note"><span>0%</span><span>100%</span></div>
+            </article>
+            <article class="card metric">
+                <div class="metric-meta"><h3>RAM Usage</h3><span class="metric-symbol" aria-hidden="true">RAM</span></div>
+                <div class="value" id="memory">--%</div>
+                <div class="progress" aria-hidden="true"><div class="bar" id="memory-bar"></div></div>
+                <div class="metric-note"><span>0%</span><span>100%</span></div>
+            </article>
+            <article class="card metric">
+                <div class="metric-meta"><h3>Highest Disk Usage</h3><span class="metric-symbol" aria-hidden="true">DISK</span></div>
+                <div class="value" id="disk">--%</div>
+                <div class="progress" aria-hidden="true"><div class="bar" id="disk-bar"></div></div>
+                <div class="metric-note"><span>0%</span><span>100%</span></div>
+            </article>
+        </div>
+        <section class="card diagnostics">
+            <div class="section-head"><h2>Infrastructure Diagnostics</h2></div>
+            <div id="checks">Loading diagnostics...</div>
+        </section>
+        <section class="card diagnostics" id="ai-panel" hidden>
+            <div class="section-head">
+                <div class="assistant-title">
+                    <div class="assistant-mark" aria-hidden="true">AI</div>
+                    <div><h2>OpsPilot AI Assistant</h2><p>Investigate issues using runbooks or live diagnostics.</p></div>
+                </div>
+            </div>
+            <form id="ai-chat-form">
+                <div>
+                    <label for="ai-source">Analysis source</label>
+                    <select id="ai-source">
+                        <option value="knowledge">Knowledge Base</option>
+                        <option value="system">Live System Diagnostics</option>
+                        <option value="kubernetes">Live Kubernetes Diagnostics</option>
+                    </select>
+                </div>
+                <div>
+                    <div class="question-label"><label for="ai-question">Your question</label><span id="question-count">0/500</span></div>
+                    <textarea id="ai-question" rows="3" maxlength="500" placeholder="Ask an infrastructure troubleshooting question..." required></textarea>
+                </div>
+                <div class="prompt-list" aria-label="Suggested questions">
+                    <button type="button" data-question="How do I investigate high CPU usage?">High CPU usage</button>
+                    <button type="button" data-question="How do I troubleshoot high memory usage?">Memory pressure</button>
+                    <button type="button" data-question="How do I investigate a Kubernetes pod in CrashLoopBackOff?">Pod crash loop</button>
+                </div>
+                <div class="actions">
+                    <button type="submit"><span class="spinner" aria-hidden="true"></span><span class="idle-label">Investigate</span><span class="busy-label">Investigating</span></button>
+                </div>
+            </form>
+            <pre id="ai-answer" role="status" aria-live="polite" aria-atomic="true" hidden></pre>
+        </section>
+        <footer class="footer"><span>OpsPilot AI · Infrastructure operations</span><a href="/docs" target="_blank" rel="noopener noreferrer">API documentation</a></footer>
+    </main>
 </div>
-
-<p>
-    <button id="logout-button" hidden>
-        Logout
-    </button>
-</p>
-    <h3>
-        Infrastructure Health:
-        <span id="health">Loading...</span>
-    </h3>
-
-    <div class="metrics">
-
-        <div class="card">
-            <h3>CPU Usage</h3>
-            <div class="value" id="cpu">--%</div>
-            <div class="progress">
-                <div class="bar" id="cpu-bar"></div>
-            </div>
-        </div>
-
-        <div class="card">
-            <h3>RAM Usage</h3>
-            <div class="value" id="memory">--%</div>
-            <div class="progress">
-                <div class="bar" id="memory-bar"></div>
-            </div>
-        </div>
-
-        <div class="card">
-            <h3>Highest Disk Usage</h3>
-            <div class="value" id="disk">--%</div>
-            <div class="progress">
-                <div class="bar" id="disk-bar"></div>
-            </div>
-        </div>
-
-    </div>
-
-    <div class="card diagnostics">
-        <h2>Infrastructure Diagnostics</h2>
-        <div id="checks">Loading diagnostics...</div>
-    </div>
-
-    <p id="updated"></p>
-
-</div>
-
 <script>
     let accessToken = null;
+    let sessionGeneration = 0;
+    let chatController = null;
+
+    function setBusy(button, busy) {
+        button.disabled = busy;
+        button.classList.toggle("is-busy", busy);
+        button.setAttribute("aria-busy", String(busy));
+    }
+
+    function setDashboardLoading(busy) {
+        document.getElementById("workspace").classList.toggle("is-loading", busy);
+        document.getElementById("checks").setAttribute("aria-busy", String(busy));
+    }
+
+    function updateQuestionCount() {
+        document.getElementById("question-count").textContent =
+            document.getElementById("ai-question").value.length + "/500";
+    }
 
     function updateMetric(id, value, warning = 80) {
         const label = document.getElementById(id);
@@ -227,6 +288,7 @@
 
         if (!Number.isFinite(value)) {
             label.textContent = "N/A";
+            bar.style.background = "#304258";
             bar.style.width = "0%";
             return;
         }
@@ -237,13 +299,30 @@
             Math.max(0, Math.min(100, value)) + "%";
 
         bar.style.background =
-            value >= 90 ? "#dc3545" :
-            value >= warning ? "#d99b28" :
-            "#198754";
+            value >= 90 ? "#ff8292" :
+            value >= warning ? "#f2bd65" :
+            "#65dba5";
     }
 
     function logout(message = "") {
         accessToken = null;
+        sessionGeneration++;
+        if (chatController) chatController.abort();
+        chatController = null;
+        document.getElementById("workspace").hidden = true;
+        document.getElementById("ai-panel").hidden = true;
+        document.getElementById("ai-answer").textContent = "";
+        document.getElementById("ai-answer").hidden = true;
+        document.getElementById("ai-answer").removeAttribute("data-state");
+        document.getElementById("ai-answer").setAttribute("aria-busy", "false");
+        document.getElementById("ai-chat-form").reset();
+        setBusy(document.querySelector("#ai-chat-form button[type=submit]"), false);
+        setDashboardLoading(false);
+        updateQuestionCount();
+        document.getElementById("session-status").textContent = "Signed out";
+        document.getElementById("session-status").classList.remove("connected");
+        document.getElementById("refresh").classList.remove("is-busy");
+        document.getElementById("refresh").setAttribute("aria-busy", "false");
 
         document.getElementById("login-panel").hidden = false;
         document.getElementById("logout-button").hidden = true;
@@ -273,7 +352,9 @@
         event.preventDefault();
 
         const button = this.querySelector("button");
-        button.disabled = true;
+        setBusy(button, true);
+        document.getElementById("login-message").textContent = "";
+        const generation = sessionGeneration;
 
         try {
             const response = await fetch(
@@ -292,7 +373,12 @@
 
             const result = await response.json();
 
+            if (generation !== sessionGeneration) return;
+            if (typeof result.access_token !== "string" || !result.access_token) {
+                throw new Error("Missing access token");
+            }
             accessToken = result.access_token;
+            sessionGeneration++;
 
             this.reset();
 
@@ -305,14 +391,21 @@
             document.getElementById("logout-button")
                 .hidden = false;
 
+            document.getElementById("workspace").hidden = false;
+            document.getElementById("session-status").textContent = "Signed in";
+            document.getElementById("session-status").classList.add("connected");
+            document.getElementById("ai-panel").hidden = false;
+            setBusy(button, false);
             await loadDashboard();
 
         } catch (error) {
-            document.getElementById("login-message")
-                .textContent = "Login failed. Check your credentials.";
+            if (generation === sessionGeneration) {
+                document.getElementById("login-message")
+                    .textContent = "Login failed. Check your credentials.";
+            }
 
         } finally {
-            button.disabled = false;
+            if (generation === sessionGeneration) setBusy(button, false);
         }
     });
 
@@ -323,9 +416,16 @@
         }
 
         const requestToken = accessToken;
+        const generation = sessionGeneration;
         const button = document.getElementById("refresh");
+        if (button.classList.contains("is-busy")) return;
+        setBusy(button, true);
+        setDashboardLoading(true);
 
-        button.disabled = true;
+        if (document.getElementById("health").textContent === "Login required") {
+            document.getElementById("health").textContent = "Collecting…";
+            document.getElementById("checks").textContent = "Collecting infrastructure diagnostics…";
+        }
 
         try {
             const response = await fetch(
@@ -339,7 +439,7 @@
                 }
             );
 
-            if (requestToken !== accessToken) {
+            if (requestToken !== accessToken || generation !== sessionGeneration) {
                 return;
             }
 
@@ -354,7 +454,7 @@
 
             const report = await response.json();
 
-            if (requestToken !== accessToken) {
+            if (requestToken !== accessToken || generation !== sessionGeneration) {
                 return;
             }
 
@@ -369,7 +469,7 @@
                 report.memory?.data?.ram_usage_percent
             );
 
-            const disks = report.disk?.data || [];
+            const disks = Array.isArray(report.disk?.data) ? report.disk.data : [];
 
             const usage = disks
                 .map(disk => disk.usage_percent)
@@ -437,13 +537,15 @@
 
         } catch (error) {
 
-            if (requestToken !== accessToken) {
+            if (requestToken !== accessToken || generation !== sessionGeneration) {
                 return;
             }
 
             document.getElementById("health").textContent =
                 "API UNAVAILABLE";
 
+            document.getElementById("health").className = "critical";
+            document.getElementById("updated").textContent = "Refresh failed";
             document.getElementById("checks").textContent =
                 "Unable to collect infrastructure diagnostics.";
 
@@ -452,15 +554,145 @@
             updateMetric("disk", null);
 
         } finally {
-            button.disabled = !accessToken;
+            if (generation === sessionGeneration) {
+                setBusy(button, false);
+                button.disabled = !accessToken;
+                setDashboardLoading(false);
+            }
         }
     }
 
     document.getElementById("logout-button")
         .addEventListener("click", () => logout());
 
+    document.getElementById("ai-question").addEventListener("input", updateQuestionCount);
+
+    document.querySelectorAll("[data-question]").forEach(button => {
+        button.addEventListener("click", () => {
+            const question = document.getElementById("ai-question");
+            question.value = button.dataset.question;
+            updateQuestionCount();
+            question.focus();
+        });
+    });
+
+    document.getElementById("ai-chat-form")
+        .addEventListener("submit", async function(event) {
+
+        event.preventDefault();
+
+        if (!accessToken) return;
+
+        const requestToken = accessToken;
+        const generation = sessionGeneration;
+        const question = document.getElementById("ai-question").value.trim();
+        const source = document.getElementById("ai-source").value;
+        const answer = document.getElementById("ai-answer");
+        const button = this.querySelector("button[type=submit]");
+        if (button.disabled) return;
+
+        answer.hidden = false;
+        if (question.length < 3) {
+            answer.dataset.state = "error";
+            answer.textContent = "Enter a valid question (at least 3 characters).";
+            return;
+        }
+
+        const controller = new AbortController();
+        chatController = controller;
+        const current = () =>
+            requestToken === accessToken && generation === sessionGeneration;
+
+        setBusy(button, true);
+        answer.dataset.state = "loading";
+        answer.setAttribute("aria-busy", "true");
+        answer.textContent = "Investigating…";
+
+        try {
+            const response = await fetch("/api/v1/ai/chat", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer " + requestToken
+                },
+                body: JSON.stringify({question, source}),
+                signal: controller.signal
+            });
+
+            if (!current()) return;
+
+            if (response.status === 401) {
+                logout("Session expired. Please sign in.");
+                return;
+            }
+
+            if (response.status === 403) {
+                answer.dataset.state = "error";
+                answer.textContent = "You do not have permission to run this investigation.";
+                return;
+            }
+
+            if (!response.ok) throw new Error("Investigation failed");
+
+            const result = await response.json();
+            if (!current()) return;
+            if (!result || typeof result.answer !== "string") {
+                throw new Error("Invalid investigation response");
+            }
+
+            const lines = [result.answer, "", "STATUS: " + (result.status ?? "UNKNOWN")];
+            const observations = Array.isArray(result.observations) ? result.observations : [];
+            const knowledge = Array.isArray(result.knowledge) ? result.knowledge : [];
+
+            if (observations.length) {
+                lines.push("", "LIVE OBSERVATIONS:");
+
+                for (const item of observations) {
+                    if (!item || typeof item !== "object") continue;
+                    lines.push("", item.resource + ": " + item.status);
+                    if (Number.isFinite(item.usage_percent)) {
+                        lines.push("Usage: " + item.usage_percent + "%");
+                    }
+                    if (item.reason) lines.push("Reason: " + item.reason);
+                    if (item.recommendation) {
+                        lines.push("Recommendation: " + item.recommendation);
+                    }
+                }
+            }
+
+            for (const rule of knowledge) {
+                if (!rule || typeof rule !== "object") continue;
+                const checks = Array.isArray(rule.checks) ? rule.checks : [];
+                lines.push(
+                    "",
+                    "RUNBOOK: " + rule.title,
+                    "Possible cause: " + rule.possible_cause,
+                    "Investigation steps:",
+                    ...checks.map(check => "- " + check),
+                    "Recommendation: " + rule.recommendation
+                );
+            }
+
+            if (result.limitations) lines.push("", result.limitations);
+            answer.dataset.state = "complete";
+            answer.textContent = lines.join("\n");
+
+        } catch (error) {
+            if (current() && error.name !== "AbortError") {
+                answer.dataset.state = "error";
+                answer.textContent = "Unable to complete investigation. Please try again.";
+            }
+
+        } finally {
+            if (current() && chatController === controller) {
+                chatController = null;
+                setBusy(button, false);
+                answer.setAttribute("aria-busy", "false");
+            }
+        }
+    });
+
     logout();
 </script>
-
 </body>
 </html>

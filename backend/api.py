@@ -1,6 +1,6 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
-
+from backend.ai_api import router as ai_router
 from fastapi import FastAPI, HTTPException, Depends, Query
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
@@ -50,6 +50,7 @@ app = FastAPI(
 
 app.include_router(auth_router)
 app.include_router(kubernetes_router)
+app.include_router(ai_router)   
 
 @app.get("/")
 def root():
