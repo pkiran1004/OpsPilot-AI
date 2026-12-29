@@ -12,12 +12,31 @@ from backend.diagnostics import get_diagnostics
 from backend.health_analyzer import analyze_health
 
 
+from contextlib import asynccontextmanager
+from fastapi import Depends, Query
+from sqlalchemy.orm import Session
+
+from backend.database import get_db, init_db
+
+from backend.history import (
+    save_diagnostic,
+    get_history,
+    get_record,
+    serialize_record
+)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    yield
+
+
 app = FastAPI(
     title="OpsPilot AI",
     description="Infrastructure Diagnostic and Automation API",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan
 )
-
 
 @app.get("/")
 def root():
@@ -89,3 +108,61 @@ def diagnostics():
     report["health_analysis"] = analyze_health(report)
 
     return report
+
+@app.get("/dashboard", include_in_schema=False)
+def dashboard():
+    dashboard_path = (
+        Path(__file__).resolve().parents[1]
+        / "frontend"
+        / "dashboard.html"
+    )
+
+    return FileResponse(dashboard_path)
+
+@app.post("/api/v1/history", status_code=201)
+def create_history(db: Session = Depends(get_db)):
+
+    report = get_diagnostics()
+
+    report["health_analysis"] = analyze_health(
+        report
+    )
+
+    record = save_diagnostic(db, report)
+
+    return serialize_record(record)
+
+
+@app.get("/api/v1/history")
+def diagnostic_history(
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db)
+):
+
+    records = get_history(db, limit, offset)
+
+    return [
+        serialize_record(record)
+        for record in records
+    ]
+
+
+@app.get("/api/v1/history/{record_id}")
+def diagnostic_record(
+    record_id: int,
+    db: Session = Depends(get_db)
+):
+
+    record = get_record(db, record_id)
+
+    if record is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Diagnostic record not found"
+        )
+
+    return serialize_record(
+        record,
+        include_report=True
+    )
