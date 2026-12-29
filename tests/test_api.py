@@ -2,8 +2,22 @@ from fastapi.testclient import TestClient
 
 from backend.api import app
 
-
+import pytest
+from backend.auth import get_current_user
 client = TestClient(app)
+@pytest.fixture(autouse=True)
+def authenticated_api_tests():
+
+    app.dependency_overrides[
+        get_current_user
+    ] = lambda: None
+
+    yield
+
+    app.dependency_overrides.pop(
+        get_current_user,
+        None
+    )
 
 
 def test_root():

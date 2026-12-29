@@ -1,6 +1,10 @@
-from fastapi import FastAPI, HTTPException
+from contextlib import asynccontextmanager
 from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Depends, Query
 from fastapi.responses import FileResponse
+from sqlalchemy.orm import Session
+
 from backend.system_info import get_system_info
 from backend.cpu_monitor import get_cpu_info
 from backend.memory_monitor import get_memory_info
@@ -11,12 +15,13 @@ from backend.uptime_monitor import get_uptime_info
 from backend.diagnostics import get_diagnostics
 from backend.health_analyzer import analyze_health
 
-
-from contextlib import asynccontextmanager
-from fastapi import Depends, Query
-from sqlalchemy.orm import Session
-
 from backend.database import get_db, init_db
+
+from backend.auth import (
+    router as auth_router,
+    get_current_user,
+    operator_required
+)
 
 from backend.history import (
     save_diagnostic,
@@ -24,6 +29,7 @@ from backend.history import (
     get_record,
     serialize_record
 )
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -37,6 +43,9 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan
 )
+
+app.include_router(auth_router)
+
 
 @app.get("/")
 def root():
@@ -67,47 +76,73 @@ def collect_resource(collector):
         )
 
 
-@app.get("/api/v1/system")
-def system_info():
+@app.get(
+    "/api/v1/system",
+    dependencies=[Depends(get_current_user)]
+)
+def system():
     return collect_resource(get_system_info)
 
 
-@app.get("/api/v1/cpu")
-def cpu_info():
+@app.get(
+    "/api/v1/cpu",
+    dependencies=[Depends(get_current_user)]
+)
+def cpu():
     return collect_resource(get_cpu_info)
 
 
-@app.get("/api/v1/memory")
-def memory_info():
+@app.get(
+    "/api/v1/memory",
+    dependencies=[Depends(get_current_user)]
+)
+def memory():
     return collect_resource(get_memory_info)
 
 
-@app.get("/api/v1/disk")
-def disk_info():
+@app.get(
+    "/api/v1/disk",
+    dependencies=[Depends(get_current_user)]
+)
+def disk():
     return collect_resource(get_disk_info)
 
 
-@app.get("/api/v1/network")
-def network_info():
+@app.get(
+    "/api/v1/network",
+    dependencies=[Depends(get_current_user)]
+)
+def network():
     return collect_resource(get_network_info)
 
 
-@app.get("/api/v1/processes")
-def process_info():
+@app.get(
+    "/api/v1/processes",
+    dependencies=[Depends(get_current_user)]
+)
+def processes():
     return collect_resource(get_process_info)
 
 
-@app.get("/api/v1/uptime")
-def uptime_info():
+@app.get(
+    "/api/v1/uptime",
+    dependencies=[Depends(get_current_user)]
+)
+def uptime():
     return collect_resource(get_uptime_info)
 
 
-@app.get("/api/v1/diagnostics")
+@app.get(
+    "/api/v1/diagnostics",
+    dependencies=[Depends(get_current_user)]
+)
 def diagnostics():
     report = get_diagnostics()
+
     report["health_analysis"] = analyze_health(report)
 
     return report
+
 
 @app.get("/dashboard", include_in_schema=False)
 def dashboard():
@@ -119,21 +154,27 @@ def dashboard():
 
     return FileResponse(dashboard_path)
 
-@app.post("/api/v1/history", status_code=201)
+
+@app.post(
+    "/api/v1/history",
+    status_code=201,
+    dependencies=[Depends(operator_required)]
+)
 def create_history(db: Session = Depends(get_db)):
 
     report = get_diagnostics()
 
-    report["health_analysis"] = analyze_health(
-        report
-    )
+    report["health_analysis"] = analyze_health(report)
 
     record = save_diagnostic(db, report)
 
     return serialize_record(record)
 
 
-@app.get("/api/v1/history")
+@app.get(
+    "/api/v1/history",
+    dependencies=[Depends(get_current_user)]
+)
 def diagnostic_history(
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
@@ -148,7 +189,10 @@ def diagnostic_history(
     ]
 
 
-@app.get("/api/v1/history/{record_id}")
+@app.get(
+    "/api/v1/history/{record_id}",
+    dependencies=[Depends(get_current_user)]
+)
 def diagnostic_record(
     record_id: int,
     db: Session = Depends(get_db)

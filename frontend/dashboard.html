@@ -102,6 +102,24 @@
             opacity: 0.5;
             cursor: wait;
         }
+
+        input {
+    width: 100%;
+    max-width: 350px;
+    padding: 12px;
+    margin-top: 8px;
+    border: 1px solid #dce1e7;
+    border-radius: 6px;
+    font-size: 15px;
+}
+
+#login-panel {
+    margin-bottom: 20px;
+}
+
+#login-message {
+    color: #dc3545;
+}
     </style>
 </head>
 
@@ -119,7 +137,45 @@
             Refresh
         </button>
     </div>
+<div class="card" id="login-panel">
+    <h2>Login to OpsPilot AI</h2>
 
+    <form id="login-form">
+        <p>
+            <label for="username">Username</label>
+            <br>
+            <input
+                id="username"
+                name="username"
+                type="text"
+                autocomplete="username"
+                required
+            >
+        </p>
+
+        <p>
+            <label for="password">Password</label>
+            <br>
+            <input
+                id="password"
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                required
+            >
+        </p>
+
+        <button type="submit">Sign In</button>
+    </form>
+
+    <p id="login-message"></p>
+</div>
+
+<p>
+    <button id="logout-button" hidden>
+        Logout
+    </button>
+</p>
     <h3>
         Infrastructure Health:
         <span id="health">Loading...</span>
@@ -163,6 +219,8 @@
 </div>
 
 <script>
+    let accessToken = null;
+
     function updateMetric(id, value, warning = 80) {
         const label = document.getElementById(id);
         const bar = document.getElementById(id + "-bar");
@@ -174,7 +232,9 @@
         }
 
         label.textContent = value.toFixed(1) + "%";
-        bar.style.width = Math.max(0, Math.min(100, value)) + "%";
+
+        bar.style.width =
+            Math.max(0, Math.min(100, value)) + "%";
 
         bar.style.background =
             value >= 90 ? "#dc3545" :
@@ -182,18 +242,121 @@
             "#198754";
     }
 
-    async function loadDashboard() {
-        const button = document.getElementById("refresh");
+    function logout(message = "") {
+        accessToken = null;
+
+        document.getElementById("login-panel").hidden = false;
+        document.getElementById("logout-button").hidden = true;
+        document.getElementById("refresh").disabled = true;
+
+        document.getElementById("health").textContent =
+            "Login required";
+
+        document.getElementById("health").className = "";
+
+        document.getElementById("checks").textContent =
+            "Please sign in to view diagnostics.";
+
+        document.getElementById("updated").textContent = "";
+
+        document.getElementById("login-message").textContent =
+            message;
+
+        updateMetric("cpu", null);
+        updateMetric("memory", null);
+        updateMetric("disk", null);
+    }
+
+    document.getElementById("login-form")
+        .addEventListener("submit", async function(event) {
+
+        event.preventDefault();
+
+        const button = this.querySelector("button");
         button.disabled = true;
 
         try {
-            const response = await fetch("/api/v1/diagnostics");
+            const response = await fetch(
+                "/api/v1/auth/login",
+                {
+                    method: "POST",
+                    body: new URLSearchParams(
+                        new FormData(this)
+                    )
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error("Login failed");
+            }
+
+            const result = await response.json();
+
+            accessToken = result.access_token;
+
+            this.reset();
+
+            document.getElementById("login-message")
+                .textContent = "";
+
+            document.getElementById("login-panel")
+                .hidden = true;
+
+            document.getElementById("logout-button")
+                .hidden = false;
+
+            await loadDashboard();
+
+        } catch (error) {
+            document.getElementById("login-message")
+                .textContent = "Login failed. Check your credentials.";
+
+        } finally {
+            button.disabled = false;
+        }
+    });
+
+    async function loadDashboard() {
+
+        if (!accessToken) {
+            return;
+        }
+
+        const requestToken = accessToken;
+        const button = document.getElementById("refresh");
+
+        button.disabled = true;
+
+        try {
+            const response = await fetch(
+                "/api/v1/diagnostics",
+                {
+                    headers: {
+                        "Authorization":
+                            "Bearer " + requestToken
+                    },
+                    cache: "no-store"
+                }
+            );
+
+            if (requestToken !== accessToken) {
+                return;
+            }
+
+            if (response.status === 401) {
+                logout("Session expired. Please sign in.");
+                return;
+            }
 
             if (!response.ok) {
                 throw new Error("API unavailable");
             }
 
             const report = await response.json();
+
+            if (requestToken !== accessToken) {
+                return;
+            }
 
             updateMetric(
                 "cpu",
@@ -220,7 +383,8 @@
             const health = document.getElementById("health");
 
             const status =
-                report.health_analysis?.overall_health || "UNKNOWN";
+                report.health_analysis?.overall_health ||
+                "UNKNOWN";
 
             health.textContent = status;
 
@@ -244,7 +408,9 @@
             checks.replaceChildren();
 
             for (const [key, name] of Object.entries(collectors)) {
-                const success = report[key]?.status === "SUCCESS";
+
+                const success =
+                    report[key]?.status === "SUCCESS";
 
                 const row = document.createElement("div");
                 row.className = "item";
@@ -254,17 +420,27 @@
 
                 const result = document.createElement("span");
 
-                result.textContent = success ? "SUCCESS" : "FAILED";
-                result.className = success ? "success" : "critical";
+                result.textContent =
+                    success ? "SUCCESS" : "FAILED";
+
+                result.className =
+                    success ? "success" : "critical";
 
                 row.append(title, result);
+
                 checks.appendChild(row);
             }
 
             document.getElementById("updated").textContent =
-                "Last updated: " + new Date().toLocaleString();
+                "Last updated: " +
+                new Date().toLocaleString();
 
         } catch (error) {
+
+            if (requestToken !== accessToken) {
+                return;
+            }
+
             document.getElementById("health").textContent =
                 "API UNAVAILABLE";
 
@@ -274,12 +450,16 @@
             updateMetric("cpu", null);
             updateMetric("memory", null);
             updateMetric("disk", null);
+
         } finally {
-            button.disabled = false;
+            button.disabled = !accessToken;
         }
     }
 
-    loadDashboard();
+    document.getElementById("logout-button")
+        .addEventListener("click", () => logout());
+
+    logout();
 </script>
 
 </body>
