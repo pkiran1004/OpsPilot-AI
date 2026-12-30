@@ -1,0 +1,10 @@
+Activate Env
+.\.venv\Scripts\Activate.ps1  
+
+library
+
+The platform module helps us identify the operating system, processor architecture and Python version.
+
+The socket module provides networking functionality. Here, we use it to collect the computer's hostname.
+
+psutil stands for Process and System Utilities.

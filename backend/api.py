@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
+from backend.aws_api import router as aws_router
 
 from backend.system_info import get_system_info
 from backend.cpu_monitor import get_cpu_info
@@ -57,7 +58,7 @@ app.include_router(auth_router)
 app.include_router(kubernetes_router)
 app.include_router(ai_router)
 app.include_router(incident_router)
-
+app.include_router(aws_router)
 
 @app.get("/")
 def root():

@@ -2,8 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { api, ApiError, json, downloadJson } from './api'
 import './App.css'
 
-type Page = 'Overview' | 'Kubernetes' | 'AI Assistant' |
-  'Incidents' | 'History'
+type Page = 'Overview' | 'Kubernetes' |
+  'AI Assistant' | 'Incidents' | 'History' | 'AWS Cloud'
 
 type User = {
   username: string
@@ -67,6 +67,7 @@ const pages: Page[] = [
   'AI Assistant',
   'Incidents',
   'History',
+  'AWS Cloud',
 ]
 
 function Metric({ title, value }: {
@@ -89,6 +90,21 @@ function Metric({ title, value }: {
 
 function RawData({ data }: { data: unknown }) {
   return <pre>{JSON.stringify(data, null, 2)}</pre>
+}
+
+type AWSReport = {
+  mode: string
+  region: string
+  capped: boolean
+  summary: Record<string, number>
+  limitations: string[]
+  instances: {
+    instance_id: string
+    instance_type: string
+    state: string
+    cpu_usage_percent: number | null
+    health_status: string
+  }[]
 }
 
 export default function App() {
@@ -115,6 +131,9 @@ export default function App() {
   const [source, setSource] = useState('knowledge')
   const [provider, setProvider] = useState('rules')
   const [retrieval, setRetrieval] = useState('keyword')
+  const [cloudReport, setCloudReport] = useState<AWSReport | null>(null)
+
+  const [cloudArchive, setCloudArchive] = useState<unknown>(null)
   const [answer, setAnswer] = useState<AIResponse | null>(null)
 
   const canWrite = user?.role === 'admin' || user?.role === 'operator'
@@ -132,6 +151,8 @@ export default function App() {
     setHistoryDetail(null)
     setAnswer(null)
     setQuestion('')
+    setCloudReport(null)
+    setCloudArchive(null)
     setPage('Overview')
   }
 
@@ -212,6 +233,15 @@ export default function App() {
           '/api/v1/history?limit=20&offset=0', token,
         ))
       }
+      if (next === 'AWS Cloud') {
+  setCloudReport(null)
+  setCloudArchive(null)
+
+  setCloudReport(await api<AWSReport>(
+    '/api/v1/aws/report',
+    token,
+  ))
+}
     })
   }
 
@@ -665,6 +695,115 @@ export default function App() {
             )}
           </section>
         )}
+
+        {page === 'AWS Cloud' && cloudReport && (
+  <>
+    <section className="panel">
+      <h2>AWS Cloud Monitoring</h2>
+
+      <p>Region: {cloudReport.region}</p>
+
+      <p>Data mode: {cloudReport.mode.toUpperCase()}</p>
+
+      {cloudReport.mode === 'demo' && (
+        <div className="notice">
+          Demonstration data. No live AWS resources.
+        </div>
+      )}
+
+      {cloudReport.capped && (
+        <p>Report reached its configured collection limit.</p>
+      )}
+    </section>
+
+    <div className="metrics">
+      {Object.entries(cloudReport.summary).map(
+        ([key, value]) => (
+          <div className="panel" key={key}>
+            <span>{key.replaceAll('_', ' ')}</span>
+            <h2>{value}</h2>
+          </div>
+        )
+      )}
+    </div>
+
+    <section className="panel">
+      <h2>EC2 Instances</h2>
+
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Instance ID</th>
+              <th>Type</th>
+              <th>State</th>
+              <th>CPU</th>
+              <th>Health</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {cloudReport.instances.map(instance => (
+              <tr key={instance.instance_id}>
+                <td>{instance.instance_id}</td>
+                <td>{instance.instance_type}</td>
+                <td>{instance.state}</td>
+                <td>
+                  {instance.cpu_usage_percent === null
+                    ? 'N/A'
+                    : `${instance.cpu_usage_percent}%`}
+                </td>
+                <td>{instance.health_status}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {cloudReport.instances.length === 0 && (
+        <p>No matching EC2 instances found.</p>
+      )}
+
+      <div className="actions">
+        <button onClick={() =>
+          downloadJson('aws-report.json', cloudReport)
+        }>
+          Download report
+        </button>
+
+        {canWrite && cloudReport.mode === 'live' && (
+          <button
+            disabled={busy}
+            onClick={() => run(async () => {
+              setCloudArchive(null)
+
+              setCloudArchive(await api(
+                '/api/v1/aws/reports',
+                token,
+                { method: 'POST' },
+              ))
+            })}
+          >
+            Archive summary to S3
+          </button>
+        )}
+      </div>
+
+      {cloudArchive !== null && (
+        <RawData data={cloudArchive} />
+      )}
+
+      <h3>Report limitations</h3>
+
+      <ul>
+        {cloudReport.limitations.map(item => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+    </section>
+  </>
+)}
+
       </main>
     </div>
   )

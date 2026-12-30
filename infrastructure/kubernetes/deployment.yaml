@@ -38,7 +38,7 @@ spec:
       initContainers:
         - name: database-migrations
 
-          image: opspilot-ai:1.0.0-postgres
+          image: opspilot-ai:1.0.0-aws
           imagePullPolicy: Never
 
           workingDir: /app
@@ -69,7 +69,7 @@ spec:
       containers:
         - name: opspilot-ai
 
-          image: opspilot-ai:1.0.0-postgres
+          image: opspilot-ai:1.0.0-aws
           imagePullPolicy: Never
 
           ports:
