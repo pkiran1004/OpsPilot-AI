@@ -1,5 +1,5 @@
 import os
-
+import json
 from kubernetes import client, config
 
 
@@ -184,25 +184,43 @@ def summarize_pod(pod):
 def get_kubernetes_report():
 
     mode = os.getenv(
-        "OPSPILOT_KUBE_MODE",
-        "disabled"
+        "OPSPILOT_KUBE_MODE", "disabled"
     )
 
-    if mode != "incluster":
-        raise RuntimeError(
-            "Kubernetes integration is disabled."
-        )
-
     namespace = os.getenv(
-        "OPSPILOT_KUBE_NAMESPACE",
-        "opspilot"
+        "OPSPILOT_KUBE_NAMESPACE", "opspilot"
     )
 
     configuration = client.Configuration()
 
-    config.load_incluster_config(
-        client_configuration=configuration
-    )
+    if mode == "incluster":
+
+        config.load_incluster_config(
+            client_configuration=configuration
+        )
+
+    elif mode == "local":
+
+        kube_config = os.getenv(
+            "OPSPILOT_KUBE_CONFIG_JSON", ""
+        )
+
+        if not kube_config:
+            raise RuntimeError(
+                "Local Kubernetes credentials are missing"
+            )
+
+        config.load_kube_config_from_dict(
+            json.loads(kube_config),
+            client_configuration=configuration,
+            persist_config=False
+        )
+
+    else:
+
+        raise RuntimeError(
+            "Kubernetes integration is disabled"
+        )
 
     with client.ApiClient(configuration) as api_client:
 
