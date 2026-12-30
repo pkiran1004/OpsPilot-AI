@@ -36,7 +36,11 @@ COPY --chown=10001:10001 tests ./tests
 
 COPY --from=frontend-build --chown=10001:10001 \
     /ui/dist /app/frontend/react-app/dist
-    
+
+COPY --chown=10001:10001 alembic.ini /app/alembic.ini
+
+COPY --chown=10001:10001 migrations/ /app/migrations/  
+
 USER 10001:10001
 
 EXPOSE 8000

@@ -1,9 +1,8 @@
-from sqlalchemy import create_engine, URL
-from sqlalchemy.orm import (
-    DeclarativeBase,
-    sessionmaker
-)
+import os
+from pathlib import Path
 
+from sqlalchemy import create_engine, inspect
+from sqlalchemy.orm import DeclarativeBase, sessionmaker
 from backend.config import DATABASE_PATH
 
 
@@ -11,20 +10,43 @@ class Base(DeclarativeBase):
     pass
 
 
-database_url = URL.create(
-    "sqlite",
-    database=str(DATABASE_PATH)
-)
+DATABASE_URL = os.getenv(
+    "OPSPILOT_DATABASE_URL", ""
+).strip()
+
+if not DATABASE_URL:
+    database_path = Path(DATABASE_PATH).resolve()
+    database_path.parent.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
+    DATABASE_URL = f"sqlite:///{database_path.as_posix()}"
+
+
+options = {
+    "pool_pre_ping": True
+}
+
+if DATABASE_URL.startswith("sqlite"):
+    options["connect_args"] = {
+        "check_same_thread": False
+    }
+else:
+    options["pool_size"] = 5
+    options["max_overflow"] = 10
+
 
 engine = create_engine(
-    database_url,
-    connect_args={"check_same_thread": False}
+    DATABASE_URL,
+    **options
 )
+
 
 SessionLocal = sessionmaker(
     bind=engine,
     autoflush=False,
-    expire_on_commit=False
+    autocommit=False
 )
 
 
@@ -40,9 +62,19 @@ def get_db():
 def init_db():
     from backend import models
 
-    DATABASE_PATH.parent.mkdir(
-        parents=True,
-        exist_ok=True
+    if engine.dialect.name == "sqlite":
+        Base.metadata.create_all(bind=engine)
+        return
+
+    existing = set(
+        inspect(engine).get_table_names()
     )
 
-    Base.metadata.create_all(bind=engine)
+    required = set(Base.metadata.tables)
+
+    missing = required - existing
+
+    if missing:
+        raise RuntimeError(
+            f"Database migrations required: {sorted(missing)}"
+        )

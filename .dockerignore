@@ -27,3 +27,7 @@ node_modules/
 **/node_modules
 **/dist
 *.tar
+
+backups/
+*.dump
+*.db

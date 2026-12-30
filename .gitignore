@@ -45,6 +45,10 @@ node_modules/
 dist/
 *.tar
 
+backups/
+*.dump
+*.db
+
 # Diagnostic reports
 reports/
 

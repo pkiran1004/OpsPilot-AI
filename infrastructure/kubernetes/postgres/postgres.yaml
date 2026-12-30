@@ -1,0 +1,144 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: opspilot-postgres-init
+  namespace: opspilot
+data:
+  01-create-role.sh: |
+    #!/bin/sh
+    set -eu
+
+    psql -v ON_ERROR_STOP=1 \
+      --username "$POSTGRES_USER" \
+      --dbname "$POSTGRES_DB" <<'SQL'
+    \getenv app_password OPSPILOT_DB_PASSWORD
+    CREATE ROLE opspilot LOGIN PASSWORD :'app_password';
+    ALTER DATABASE opspilot OWNER TO opspilot;
+    ALTER SCHEMA public OWNER TO opspilot;
+    SQL
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: opspilot-postgres
+  namespace: opspilot
+spec:
+  clusterIP: None
+  selector:
+    app: opspilot-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: opspilot-postgres
+  namespace: opspilot
+spec:
+  serviceName: opspilot-postgres
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: opspilot-postgres
+
+  template:
+    metadata:
+      labels:
+        app: opspilot-postgres
+
+    spec:
+      automountServiceAccountToken: false
+
+      containers:
+        - name: postgres
+          image: postgres:17-bookworm
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - containerPort: 5432
+
+          env:
+            - name: POSTGRES_DB
+              value: opspilot
+
+            - name: POSTGRES_USER
+              value: postgres
+
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: opspilot-postgres-secret
+                  key: POSTGRES_PASSWORD
+
+            - name: OPSPILOT_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: opspilot-postgres-secret
+                  key: OPSPILOT_DB_PASSWORD
+
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 1000m
+              memory: 512Mi
+
+          readinessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -h
+                - "127.0.0.1"
+                - -U
+                - postgres
+                - -d
+                - opspilot
+            initialDelaySeconds: 5
+            periodSeconds: 5
+
+          startupProbe:
+            exec:
+              command:
+                - pg_isready
+                - -h
+                - "127.0.0.1"
+                - -U
+                - postgres
+                - -d
+                - opspilot
+            periodSeconds: 5
+            failureThreshold: 60
+
+          volumeMounts:
+            - name: postgres-data
+              mountPath: /var/lib/postgresql/data
+
+            - name: init-scripts
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+
+      volumes:
+        - name: init-scripts
+          configMap:
+            name: opspilot-postgres-init
+            defaultMode: 365
+
+  volumeClaimTemplates:
+    - metadata:
+        name: postgres-data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        storageClassName: standard
+        resources:
+          requests:
+            storage: 2Gi

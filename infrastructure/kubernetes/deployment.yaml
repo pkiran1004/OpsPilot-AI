@@ -4,7 +4,6 @@ kind: Deployment
 metadata:
   name: opspilot-ai
   namespace: opspilot
-
   labels:
     app: opspilot-ai
 
@@ -19,13 +18,11 @@ spec:
       app: opspilot-ai
 
   template:
-
     metadata:
       labels:
         app: opspilot-ai
 
     spec:
-
       serviceAccountName: opspilot-reader
       automountServiceAccountToken: true
 
@@ -38,12 +35,41 @@ spec:
         seccompProfile:
           type: RuntimeDefault
 
-      containers:
+      initContainers:
+        - name: database-migrations
 
+          image: opspilot-ai:1.0.0-postgres
+          imagePullPolicy: Never
+
+          workingDir: /app
+
+          command:
+            - python
+            - -m
+            - alembic
+            - upgrade
+            - head
+
+          env:
+            - name: OPSPILOT_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: opspilot-postgres-secret
+                  key: OPSPILOT_DATABASE_URL
+
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+
+            capabilities:
+              drop:
+                - ALL
+
+      containers:
         - name: opspilot-ai
 
-          image: opspilot-ai:1.0.0-react
-
+          image: opspilot-ai:1.0.0-postgres
           imagePullPolicy: Never
 
           ports:
@@ -57,8 +83,14 @@ spec:
             - secretRef:
                 name: opspilot-secret
 
-          resources:
+          env:
+            - name: OPSPILOT_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: opspilot-postgres-secret
+                  key: OPSPILOT_DATABASE_URL
 
+          resources:
             requests:
               cpu: "100m"
               memory: "128Mi"
@@ -68,7 +100,6 @@ spec:
               memory: "768Mi"
 
           securityContext:
-
             allowPrivilegeEscalation: false
 
             capabilities:
@@ -102,7 +133,6 @@ spec:
             failureThreshold: 3
 
           volumeMounts:
-
             - name: data
               mountPath: /app/data
 
@@ -110,13 +140,10 @@ spec:
               mountPath: /app/reports
 
       volumes:
-
         - name: data
-
           persistentVolumeClaim:
             claimName: opspilot-data
 
         - name: reports
-
           persistentVolumeClaim:
             claimName: opspilot-reports
