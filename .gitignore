@@ -49,6 +49,35 @@ backups/
 *.dump
 *.db
 
+
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+.terraform.tfstate.lock.info
+crash.log
+crash.*.log
+
+
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+crash.log
+crash.*.log
+
+# Credentials and secrets
+.env
+.env.*
+!.env.example
+
+
 # Diagnostic reports
 reports/
 
