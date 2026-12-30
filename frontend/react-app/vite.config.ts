@@ -9,8 +9,9 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: {
-      '/api': 'http://127.0.0.1:8003',
-      '/health': 'http://127.0.0.1:8003',
+      '/api': 'http://127.0.0.1:8005',
+      '/health': 'http://127.0.0.1:8005',
+      '/ready': 'http://127.0.0.1:8005',
     },
   },
 })

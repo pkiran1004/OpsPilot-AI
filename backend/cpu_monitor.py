@@ -24,7 +24,7 @@ def get_cpu_info():
 
 def get_cpu_recommendation(health_status):
     if health_status == "CRITICAL":
-        return "CInvestigate high CPU-consuming processes"
+        return "Investigate high CPU-consuming processes"
     elif health_status == "WARNING":
         return "Investigate resource utilization"
     else:

@@ -1,0 +1,14 @@
+.dockerignore
+.gitignore
+infrastructure/terraform/.terraform.lock.hcl
+infrastructure/terraform/ec2.tf
+infrastructure/terraform/iam.tf
+infrastructure/terraform/networking.tf
+infrastructure/terraform/outputs.tf
+infrastructure/terraform/provider.tf
+infrastructure/terraform/s3.tf
+infrastructure/terraform/security.tf
+infrastructure/terraform/terraform.tfvars.example
+infrastructure/terraform/tests/infrastructure.tftest.hcl
+infrastructure/terraform/variables.tf
+infrastructure/terraform/versions.tf

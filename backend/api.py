@@ -1,14 +1,16 @@
 from pathlib import Path
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Depends, Query
+from fastapi import FastAPI, HTTPException, Depends, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from backend.aws_api import router as aws_router
+from backend.operations_api import router as operations_router
 
 from backend.system_info import get_system_info
 from backend.cpu_monitor import get_cpu_info
@@ -54,11 +56,22 @@ app = FastAPI(
 )
 
 
+@app.exception_handler(RequestValidationError)
+async def safe_validation_error(_request: Request, error: RequestValidationError):
+    # Do not echo submitted logs/passwords in validation responses.
+    details = [
+        {"loc": item["loc"], "type": item["type"], "msg": item["msg"]}
+        for item in error.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": details})
+
+
 app.include_router(auth_router)
 app.include_router(kubernetes_router)
 app.include_router(ai_router)
 app.include_router(incident_router)
 app.include_router(aws_router)
+app.include_router(operations_router)
 
 @app.get("/")
 def root():
