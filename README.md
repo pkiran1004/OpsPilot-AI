@@ -38,11 +38,20 @@ The design prioritizes **evidence over speculation, explicit permissions, reprod
 
 ### Console views
 
-The following are **reference screenshots of the earlier console**, captured with synthetic demo telemetry and a sample CI/CD failure log. The current console adds service-reliability telemetry, integration configuration cards, deployment/event tables, and mobile navigation. Screenshots are illustrative, not evidence of production performance.
+The screenshots below were captured from the current compiled React console in a browser. Overview and mobile use explicitly synthetic example host/snapshot data; service telemetry shows a temporary test API process and the pipeline view shows a sample log. These are demonstrations, not production performance claims.
 
 ![Host overview with resource history, health assessment, processes and network](docs/screenshots/overview.jpg)
 
+![Service reliability and API route telemetry](docs/screenshots/service-health.jpg)
+
 ![Pipeline analyzer displaying matched failure categories and guidance](docs/screenshots/pipeline.jpg)
+
+<details>
+<summary>Mobile console</summary>
+
+<img src="docs/screenshots/mobile.jpg" alt="Responsive mobile view" width="390" />
+
+</details>
 
 | Workspace | Operator workflow |
 |---|---|
@@ -421,6 +430,8 @@ npm run build
 The automated suite covers authentication and role boundaries, host health, persistence, incidents, Kubernetes classification, AWS demo behavior, local AI fallback, retrieval and operations intelligence. Tests use local/test environments and mocks where appropriate; a successful suite does not imply live AWS, Kubernetes or Ollama connectivity.
 
 CI runs backend, frontend and infrastructure checks on pushes and pull requests, followed by a container smoke test and security gate. The local test suite and build do not prove live cluster/cloud readiness. Reproduce the commands using a disposable database before opening a change.
+
+**Validation of this update:** 77 pytest tests passed; frontend lint and production build passed; an HTTP acceptance run exercised real authentication and incidents/history/system/AWS-demo/AI/metrics endpoints. A headless Chromium smoke test exercised login, snapshots, Overview, Service Health, AWS demo, disabled Kubernetes, Pipeline, AI rules and mobile horizontal-overflow checks. YAML and Grafana JSON parsed successfully. Docker daemon, real Kubernetes, Terraform provider runs, Jenkins, Argo CD and live AWS/Ollama were not available during this validation; their templates/workflows require verification in your own lab. No cloud resources were created.
 
 ## Security and operational boundaries
 
