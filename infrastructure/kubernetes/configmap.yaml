@@ -12,3 +12,4 @@ data:
   OPSPILOT_KUBE_NAMESPACE: "opspilot"
   OPSPILOT_LLM_ENABLED: "true"
   OPSPILOT_OLLAMA_URL: "http://opspilot-ollama:11434"
+  OPSPILOT_RAG_ENABLED: "true"

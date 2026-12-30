@@ -166,7 +166,11 @@ input::placeholder, textarea::placeholder { color: #8395ac; }
     border: 1px solid #dce1e7;
     border-radius: 6px;
 }
-
+#ai-retrieval {
+    padding: 10px;
+    border: 1px solid #dce1e7;
+    border-radius: 6px;
+}
 </style>
 </head>
 <body>
@@ -253,6 +257,21 @@ input::placeholder, textarea::placeholder { color: #8395ac; }
                 <label for="ai-provider">AI Mode</label>
 
 <p>
+    <label for="ai-retrieval">Knowledge Retrieval</label>
+
+<p>
+    <select id="ai-retrieval">
+
+        <option value="keyword">
+            Keyword Search
+        </option>
+
+        <option value="semantic">
+            Semantic Search - RAG
+        </option>
+
+    </select>
+</p>
     <select id="ai-provider">
         <option value="rules">
             Offline Rule-Based Assistant
@@ -369,6 +388,9 @@ input::placeholder, textarea::placeholder { color: #8395ac; }
 
     document.getElementById("login-form")
         .addEventListener("submit", async function(event) {
+            const retrieval = document
+    .getElementById("ai-retrieval")
+    .value;
 
         event.preventDefault();
 
@@ -639,10 +661,11 @@ input::placeholder, textarea::placeholder { color: #8395ac; }
                     "Content-Type": "application/json",
                     "Authorization": "Bearer " + requestToken
                 },
-                body: JSON.stringify({
+body: JSON.stringify({
     question: question,
     source: source,
-    provider: provider
+    provider: provider,
+    retrieval: retrieval
 }),
                 signal: controller.signal
             });
@@ -693,7 +716,7 @@ input::placeholder, textarea::placeholder { color: #8395ac; }
                 const checks = Array.isArray(rule.checks) ? rule.checks : [];
                 lines.push(
                     "",
-                    "RUNBOOK: " + rule.title,
+                    "RUNBOOK: " + rule.title + " [" + rule.id + "]",
                     "Possible cause: " + rule.possible_cause,
                     "Investigation steps:",
                     ...checks.map(check => "- " + check),
@@ -702,6 +725,26 @@ input::placeholder, textarea::placeholder { color: #8395ac; }
             }
 
             if (result.limitations) lines.push("", "AI MODE: " + result.mode);
+            lines.push(
+    "Retrieval: " +
+    (result.retrieval_method || "keyword")
+);
+
+if (result.rag_status) {
+
+    lines.push(
+        "RAG status: " +
+        result.rag_status
+    );
+}
+
+if (result.embedding_model) {
+
+    lines.push(
+        "Embedding model: " +
+        result.embedding_model
+    );
+}
 
 if (result.llm_explanation) {
 

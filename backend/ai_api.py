@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from backend.auth import get_current_user
 from backend.ai_engine import ask_assistant
 from backend.llm_provider import enrich_with_local_llm
+from backend.rag_engine import apply_hybrid_retrieval
 
 
 router = APIRouter(
@@ -38,6 +39,11 @@ class ChatRequest(BaseModel):
         "local_llm"
     ] = "rules"
 
+    retrieval: Literal[
+        "keyword",
+        "semantic"
+    ] = "keyword"
+
 
 @router.post("/chat")
 def chat(request: ChatRequest):
@@ -56,9 +62,19 @@ def chat(request: ChatRequest):
         request.source
     )
 
+    if request.retrieval == "semantic":
+
+        result = apply_hybrid_retrieval(
+            result
+        )
+
+    else:
+
+        result["retrieval_method"] = "keyword"
+
     if request.provider == "local_llm":
 
-        return enrich_with_local_llm(
+        result = enrich_with_local_llm(
             result
         )
 
