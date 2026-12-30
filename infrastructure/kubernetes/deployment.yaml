@@ -42,7 +42,7 @@ spec:
 
         - name: opspilot-ai
 
-          image: opspilot-ai:1.0.0-rag
+          image: opspilot-ai:1.0.0-incidents
 
           imagePullPolicy: Never
 
