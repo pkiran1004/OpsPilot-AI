@@ -24,8 +24,10 @@ export async function api<T>(
   })
 
   if (!response.ok) {
-    const message = await response.text()
-    throw new ApiError(response.status, message || response.statusText)
+    const raw = await response.text()
+    let message = response.statusText
+    try { const body = JSON.parse(raw); message = typeof body.detail === 'string' ? body.detail : 'Check the submitted fields.' } catch { /* do not expose HTML errors */ }
+    throw new ApiError(response.status, message || 'Request failed')
   }
 
   return response.json() as Promise<T>

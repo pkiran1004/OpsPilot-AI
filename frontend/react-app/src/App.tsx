@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from 'react'
+import { useCallback, useState, type FormEvent } from 'react'
+import { Trends, PipelineAnalyzer, Runbooks } from './Operations'
 import { api, ApiError, json, downloadJson } from './api'
 import './App.css'
 
 type Page = 'Overview' | 'Kubernetes' |
-  'AI Assistant' | 'Incidents' | 'History' | 'AWS Cloud'
+  'AI Assistant' | 'Incidents' | 'History' | 'AWS Cloud' | 'Pipeline' | 'Runbooks'
 
 type User = {
   username: string
@@ -19,7 +20,12 @@ type Diagnostics = {
   cpu?: Section<{ cpu_usage_percent: number }>
   memory?: Section<{ ram_usage_percent: number }>
   disk?: Section<{ usage_percent: number }[]>
-  health_analysis?: { overall_health: string }
+  health_analysis?: { overall_health: string; assessment_complete: boolean; findings: { resource: string; status: string; device?: string }[] }
+  system?: Section<{ hostname: string; operating_system: string; architecture: string }>
+  uptime?: Section<{ uptime: string }>
+  processes?: Section<{ pid: number; name: string; memory_percent: number; status: string }[]>
+  network?: Section<{ bytes_sent: number; bytes_received: number; interfaces: { interface: string; is_up: boolean | null }[] }>
+  timestamp?: string
   [key: string]: unknown
 }
 
@@ -67,7 +73,7 @@ const pages: Page[] = [
   'AI Assistant',
   'Incidents',
   'History',
-  'AWS Cloud',
+  'AWS Cloud', 'Pipeline', 'Runbooks',
 ]
 
 function Metric({ title, value }: {
@@ -112,6 +118,9 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null)
   const [page, setPage] = useState<Page>('Overview')
   const [busy, setBusy] = useState(false)
+  const [refreshKey, setRefreshKey] = useState(0)
+  const [incidentFilter, setIncidentFilter] = useState('All')
+  const [podSearch, setPodSearch] = useState('')
   const [error, setError] = useState('')
 
   const [diagnostics, setDiagnostics] =
@@ -138,7 +147,7 @@ export default function App() {
 
   const canWrite = user?.role === 'admin' || user?.role === 'operator'
 
-  function logout() {
+  const logout = useCallback(() => {
     setToken('')
     setUser(null)
     setDiagnostics(null)
@@ -154,7 +163,9 @@ export default function App() {
     setCloudReport(null)
     setCloudArchive(null)
     setPage('Overview')
-  }
+    setIncidentFilter('All')
+    setPodSearch('')
+  }, [])
 
   async function run(action: () => Promise<void>) {
     setBusy(true)
@@ -208,6 +219,7 @@ export default function App() {
 
   async function loadPage(next: Page) {
     setPage(next)
+    setRefreshKey(key => key + 1)
 
     await run(async () => {
       if (next === 'Overview') {
@@ -217,6 +229,7 @@ export default function App() {
       }
 
       if (next === 'Kubernetes') {
+        setKubernetes(null)
         setKubernetes(await api<KubernetesReport>(
           '/api/v1/kubernetes/report', token,
         ))
@@ -340,10 +353,10 @@ export default function App() {
     return (
       <div className="login-screen">
         <form className="login-card" onSubmit={login}>
-          <h1>OpsPilot AI</h1>
+          <div className="brand-mark">OP</div><h1>OpsPilot AI</h1>
           <p>Sign in to your operations workspace</p>
 
-          {error && <div className="error">{error}</div>}
+          {error && <div className="error" role="alert">{error}</div>}
 
           <label>Username
             <input name="username" autoComplete="username" required />
@@ -367,15 +380,13 @@ export default function App() {
   }
 
   const disks = diagnostics?.disk?.data
-  const diskUsage = disks?.length
-    ? Math.max(...disks.map(d => d.usage_percent))
-    : undefined
+  const diskValues = disks?.map(d => d.usage_percent).filter(Number.isFinite) ?? []
+  const diskUsage = diskValues.length ? Math.max(...diskValues) : undefined
 
   return (
     <div className="workspace">
       <aside className="sidebar">
-        <h2>OpsPilot AI</h2>
-        <small>Version 1.0.0</small>
+        <div className="brand"><span className="brand-mark">OP</span><div><h2>OpsPilot AI</h2><small>Infrastructure console</small></div></div>
 
         <nav>
           {pages.map(item => (
@@ -385,7 +396,7 @@ export default function App() {
               onClick={() => loadPage(item)}
               disabled={busy}
             >
-              {item}
+              {({Overview:'◉', Kubernetes:'⬡', 'AI Assistant':'✦', Incidents:'△', History:'◷', 'AWS Cloud':'☁', Pipeline:'⇄', Runbooks:'▤'}[item])} <span>{item}</span>
             </button>
           ))}
         </nav>
@@ -401,7 +412,7 @@ export default function App() {
         <header>
           <div>
             <h1>{page}</h1>
-            <span>Operations workspace</span>
+            <span>{page === "Overview" ? "Host health, resource utilization and operational evidence" : "Infrastructure operations"}</span>
           </div>
 
           <button disabled={busy} onClick={() => loadPage(page)}>
@@ -409,11 +420,12 @@ export default function App() {
           </button>
         </header>
 
-        {busy && <div className="notice">Processing request...</div>}
-        {error && <div className="error">{error}</div>}
+        {busy && <div className="notice" role="status">Processing request…</div>}
+        {error && <div className="error" role="alert">{error}</div>}
 
         {page === 'Overview' && (
           <>
+            <div className="overview-banner"><div><small className="eyebrow">MONITORED ENVIRONMENT</small><h2>{diagnostics?.system?.data?.hostname ?? "Host diagnostics"}</h2><p>{diagnostics?.system?.data?.operating_system ?? "Unknown OS"} · {diagnostics?.system?.data?.architecture ?? "Unknown architecture"} · Uptime {diagnostics?.uptime?.data?.uptime ?? "unavailable"}</p></div><div><span className={`status ${diagnostics?.health_analysis?.overall_health?.toLowerCase() ?? ""}`}>{diagnostics?.health_analysis?.overall_health ?? "UNKNOWN"}</span><p className="muted">{diagnostics?.timestamp ? new Date(diagnostics.timestamp).toLocaleString() : "Awaiting first collection"}</p></div></div>
             <div className="metrics">
               <Metric title="CPU usage"
                 value={diagnostics?.cpu?.data?.cpu_usage_percent} />
@@ -423,10 +435,8 @@ export default function App() {
             </div>
 
             <section className="panel">
-              <h2>System health</h2>
-              <span className="status">
-                {diagnostics?.health_analysis?.overall_health ?? 'UNKNOWN'}
-              </span>
+              <div className="panel-heading"><div><h2>Health assessment</h2><p>{diagnostics?.health_analysis?.assessment_complete ? "CPU, memory and disk assessment complete" : "Some resource measurements may be unavailable"}</p></div></div>
+              {diagnostics?.health_analysis?.findings?.length ? diagnostics.health_analysis.findings.map((finding, i) => <div className="finding compact" key={i}><strong>{finding.resource}{finding.device ? ` · ${finding.device}` : ""}</strong><span className={`status ${finding.status.toLowerCase()}`}>{finding.status}</span></div>) : <p className="muted">{diagnostics?.health_analysis?.overall_health === "NORMAL" ? "No resource threshold violations detected." : "No confirmed findings available."}</p>}
 
               <div className="actions">
                 <button
@@ -439,12 +449,18 @@ export default function App() {
                 {canWrite && (
                   <button disabled={busy} onClick={() => run(async () => {
                     await api('/api/v1/history', token, { method: 'POST' })
+                    setRefreshKey(key => key + 1)
                     setPage('History')
                     setHistory(await api<History[]>(
                       '/api/v1/history?limit=20&offset=0', token,
                     ))
                   })}>Save diagnostic snapshot</button>
                 )}
+                {canWrite && ['WARNING', 'CRITICAL'].includes(diagnostics?.health_analysis?.overall_health ?? '') && <button className="secondary" disabled={busy} onClick={() => run(async () => {
+                  await api('/api/v1/incidents/from-diagnostics', token, json('POST', { source: 'system' }))
+                  setIncidents(await api<Incident[]>('/api/v1/incidents/?limit=20&offset=0', token))
+                  setPage('Incidents')
+                })}>Create incident from diagnostics</button>}
               </div>
 
               <details>
@@ -452,9 +468,18 @@ export default function App() {
                 <RawData data={diagnostics} />
               </details>
             </section>
+            <Trends token={token} refreshKey={refreshKey} onExpired={logout} />
+            <div className="two-column">
+              <section className="panel"><h2>Top processes by memory</h2>{diagnostics?.processes?.data?.length ? <div className="table-wrap"><table><thead><tr><th>Process</th><th>PID</th><th>Memory</th></tr></thead><tbody>{diagnostics.processes.data.map(p => <tr key={p.pid}><td>{p.name}</td><td>{p.pid}</td><td>{p.memory_percent.toFixed(2)}%</td></tr>)}</tbody></table></div> : <p className="muted">Process data unavailable.</p>}</section>
+              <section className="panel"><h2>Network interfaces</h2>{diagnostics?.network?.data ? <><p className="muted">Cumulative since boot · sent {(diagnostics.network.data.bytes_sent / 1048576).toFixed(1)} MB · received {(diagnostics.network.data.bytes_received / 1048576).toFixed(1)} MB</p><div className="table-wrap"><table><thead><tr><th>Interface</th><th>Link</th></tr></thead><tbody>{diagnostics.network.data.interfaces.map(n => <tr key={n.interface}><td>{n.interface}</td><td><span className={`status ${n.is_up ? "normal" : "unknown"}`}>{n.is_up === null ? "UNKNOWN" : n.is_up ? "UP" : "DOWN"}</span></td></tr>)}</tbody></table></div></> : <p className="muted">Network data unavailable.</p>}</section>
+            </div>
           </>
         )}
 
+        {page === 'Pipeline' && <PipelineAnalyzer token={token} onExpired={logout} />}
+        {page === 'Runbooks' && <Runbooks token={token} onExpired={logout} />}
+
+        {page === 'Kubernetes' && !kubernetes && !busy && <section className="panel"><h2>Connect a Kubernetes cluster</h2><p className="muted">The Kubernetes collector requires an in-cluster service account with read-only access to the configured namespace. See the deployment guide.</p></section>}
         {page === 'Kubernetes' && kubernetes && (
           <>
             <div className="metrics">
@@ -467,7 +492,7 @@ export default function App() {
             </div>
 
             <section className="panel">
-              <h2>Namespace: {kubernetes.namespace}</h2>
+              <div className="panel-heading"><h2>Namespace: {kubernetes.namespace}</h2><input aria-label="Filter pods" placeholder="Filter pods…" value={podSearch} onChange={e => setPodSearch(e.target.value)} /></div>
 
               <div className="table-wrap">
                 <table>
@@ -479,7 +504,7 @@ export default function App() {
                     </tr>
                   </thead>
                   <tbody>
-                    {kubernetes.pods.map(pod => (
+                    {kubernetes.pods.filter(p => `${p.name} ${p.phase} ${p.health_status}`.toLowerCase().includes(podSearch.toLowerCase())).map(pod => (
                       <tr key={pod.name}>
                         <td>{pod.name}</td>
                         <td>{pod.phase}</td>
@@ -574,11 +599,11 @@ export default function App() {
                 <h2>Create incident</h2>
 
                 <form onSubmit={createIncident}>
-                  <input name="title" placeholder="Incident title"
+                  <input name="title" placeholder="Incident title" minLength={5} maxLength={200}
                     required />
 
                   <textarea name="description"
-                    placeholder="Incident description" required />
+                    placeholder="Incident description" minLength={10} maxLength={2000} required />
 
                   <select name="severity">
                     <option>LOW</option>
@@ -593,11 +618,11 @@ export default function App() {
             )}
 
             <section className="panel">
-              <h2>Incident records</h2>
+              <div className="panel-heading"><h2>Incident records</h2><select aria-label="Filter incident status" value={incidentFilter} onChange={e => setIncidentFilter(e.target.value)}>{['All', 'OPEN', 'INVESTIGATING', 'RESOLVED', 'CLOSED'].map(status => <option key={status}>{status}</option>)}</select></div>
 
               {!incidents.length && <p>No incidents recorded.</p>}
 
-              {incidents.map(incident => (
+              {incidents.filter(i => incidentFilter === "All" || i.status === incidentFilter).map(incident => (
                 <button
                   className="record"
                   key={incident.id}
@@ -663,6 +688,7 @@ export default function App() {
           </>
         )}
 
+        {page === 'History' && <Trends token={token} refreshKey={refreshKey} onExpired={logout} />}
         {page === 'History' && (
           <section className="panel">
             <h2>Diagnostic history</h2>
@@ -696,6 +722,7 @@ export default function App() {
           </section>
         )}
 
+        {page === 'AWS Cloud' && !cloudReport && !busy && <section className="panel"><h2>AWS integration unavailable</h2><p className="muted">Set OPSPILOT_AWS_MODE=demo for sample EC2 data or live with an authorized AWS identity, then restart the backend.</p></section>}
         {page === 'AWS Cloud' && cloudReport && (
   <>
     <section className="panel">

@@ -9,7 +9,7 @@ def get_system_info():
         "os_release": platform.release(),
         "os_version": platform.version(),
         "architecture": platform.machine(),
-        "processor": platform.python_implementation(),
+        "python_implementation": platform.python_implementation(),
         "node": platform.node(),
         "platform": platform.platform(),
         "processor": platform.processor(),
