@@ -1,0 +1,19 @@
+---
+- name: Wait for API readiness
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ opspilot_host_port }}/ready"
+    status_code: 200
+    return_content: true
+  register: readiness
+  until: readiness.status == 200
+  retries: 30
+  delay: 3
+
+- name: Verify compiled dashboard
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ opspilot_host_port }}/ui/"
+    status_code: 200
+
+- name: Report local endpoint
+  ansible.builtin.debug:
+    msg: "OpsPilot is ready at http://127.0.0.1:{{ opspilot_host_port }}/ui/; create an admin using docker exec -it {{ opspilot_container }} python -m backend.create_admin."

@@ -1,6 +1,7 @@
 """Read-only operational insights. No shell execution or log persistence."""
 import json
 import math
+import os
 import re
 from pathlib import Path
 
@@ -96,3 +97,38 @@ def trends(limit: int = Query(30, ge=1, le=100), db: Session = Depends(get_db)):
 @router.get("/runbooks")
 def runbooks():
     return json.loads(Path(__file__).with_name("knowledge_base.json").read_text(encoding="utf-8"))
+
+@router.get("/integrations")
+def integrations():
+    """Configuration only; does not assert connectivity or disclose credentials."""
+    aws = os.getenv("OPSPILOT_AWS_MODE", "disabled")
+    kube = os.getenv("OPSPILOT_KUBE_MODE", "disabled")
+    return {
+        "aws": aws if aws in {"disabled", "demo", "live"} else "invalid",
+        "kubernetes": kube if kube in {"disabled", "local", "incluster"} else "invalid",
+        "llm_enabled": os.getenv("OPSPILOT_LLM_ENABLED", "false").lower() == "true",
+        "rag_enabled": os.getenv("OPSPILOT_RAG_ENABLED", "false").lower() == "true",
+        "database": "postgresql" if os.getenv("OPSPILOT_DATABASE_URL", "").startswith("postgresql") else "sqlite",
+    }
+
+@router.get("/service")
+def service_metrics():
+    """Process-lifetime counters from the same registry Prometheus scrapes."""
+    from backend.metrics import registry
+    rows = {}
+    for metric in registry.collect():
+        for sample in metric.samples:
+            labels = sample.labels
+            route = labels.get("route")
+            if route is None:
+                continue
+            row = rows.setdefault(route, {"route": route, "requests": 0, "errors": 0, "duration_seconds": 0.0, "observations": 0})
+            if sample.name == "opspilot_http_requests_total":
+                row["requests"] += int(sample.value)
+                if labels["status"].startswith("5"):
+                    row["errors"] += int(sample.value)
+            elif sample.name == "opspilot_http_request_duration_seconds_sum":
+                row["duration_seconds"] = sample.value
+            elif sample.name == "opspilot_http_request_duration_seconds_count":
+                row["observations"] = int(sample.value)
+    return {"scope": "current_api_process", "routes": sorted(rows.values(), key=lambda r: (-r["requests"], r["route"]))}

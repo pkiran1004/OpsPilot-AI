@@ -1,0 +1,17 @@
+groups:
+  - name: opspilot
+    rules:
+      - alert: OpsPilotUnavailable
+        expr: up{job="opspilot"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "OpsPilot metrics endpoint is unreachable"
+      - alert: OpsPilotHighErrorRatio
+        expr: ((sum(rate(opspilot_http_requests_total{status=~"5.."}[5m])) or vector(0)) / clamp_min(sum(rate(opspilot_http_requests_total[5m])), 0.001)) > 0.05 and sum(increase(opspilot_http_requests_total[5m])) >= 20
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 5% HTTP 5xx responses (at least 20 requests)"

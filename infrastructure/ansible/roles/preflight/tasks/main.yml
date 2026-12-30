@@ -1,0 +1,19 @@
+---
+- name: Check Docker daemon
+  community.docker.docker_host_info:
+  register: docker_host
+  changed_when: false
+
+- name: Verify local project root
+  ansible.builtin.stat:
+    path: "{{ project_root }}/Dockerfile"
+  register: dockerfile
+
+- name: Assert lab prerequisites
+  ansible.builtin.assert:
+    that:
+      - dockerfile.stat.exists
+      - opspilot_host_port | int > 1024
+      - opspilot_host_port | int < 65536
+      - opspilot_aws_mode in ['demo', 'disabled']
+    fail_msg: "Run from the checked-out repo and use a non-privileged local port."

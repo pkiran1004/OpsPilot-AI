@@ -1,0 +1,57 @@
+---
+- name: Create private secret directory
+  ansible.builtin.file:
+    path: "{{ opspilot_secret_directory }}"
+    state: directory
+    mode: "0700"
+
+- name: Generate or reuse a stable local JWT secret
+  ansible.builtin.set_fact:
+    opspilot_jwt_secret: "{{ lookup('ansible.builtin.password', opspilot_jwt_file, length=64, chars=['ascii_letters', 'digits']) }}"
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Build application image from checked-out source
+  community.docker.docker_image:
+    name: "{{ opspilot_image_name }}"
+    tag: "{{ opspilot_image_tag }}"
+    source: build
+    force_source: true
+    build:
+      path: "{{ project_root }}"
+
+- name: Create private application network
+  community.docker.docker_network:
+    name: "{{ opspilot_network }}"
+
+- name: Create persistent volumes
+  community.docker.docker_volume:
+    name: "{{ item }}"
+  loop:
+    - "{{ opspilot_data_volume }}"
+    - "{{ opspilot_reports_volume }}"
+
+- name: Start application container
+  community.docker.docker_container:
+    name: "{{ opspilot_container }}"
+    image: "{{ opspilot_image_name }}:{{ opspilot_image_tag }}"
+    state: started
+    restart_policy: unless-stopped
+    published_ports:
+      - "127.0.0.1:{{ opspilot_host_port }}:{{ opspilot_container_port }}"
+    env:
+      OPSPILOT_DB_PATH: /app/data/opspilot.db
+      OPSPILOT_JWT_SECRET: "{{ opspilot_jwt_secret }}"
+      OPSPILOT_AWS_MODE: "{{ opspilot_aws_mode }}"
+      OPSPILOT_KUBE_MODE: disabled
+    volumes:
+      - "{{ opspilot_data_volume }}:/app/data"
+      - "{{ opspilot_reports_volume }}:/app/reports"
+    networks:
+      - name: "{{ opspilot_network }}"
+    memory: "{{ opspilot_memory_limit }}"
+    cpus: "{{ opspilot_cpu_limit }}"
+    cap_drop: [ALL]
+    security_opts: ["no-new-privileges:true"]
+  no_log: true
+  when: not ansible_check_mode

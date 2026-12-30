@@ -81,3 +81,8 @@ reports/
 *.db-wal
 *.db-shm
 data/
+
+# CI local artifacts
+.venv-ci/
+pytest-results.xml
+test-results.xml

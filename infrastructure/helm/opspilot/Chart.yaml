@@ -1,0 +1,6 @@
+apiVersion: v2
+name: opspilot
+description: OpsPilot AI infrastructure diagnostic console
+type: application
+version: 1.0.0
+appVersion: "1.0.0"

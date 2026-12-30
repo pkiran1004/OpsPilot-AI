@@ -1,0 +1,287 @@
+OPSPILOT AI — COMPLETE SETUP & OPERATIONS GUIDE
+================================================
+Repository: https://github.com/pkiran1004/OpsPilot-AI
+Primary UI: /ui/ | API docs: /docs | Health: /health | Ready: /ready
+No paid account or AI model is required for the core application.
+
+0. BEFORE UPDATING YOUR EXISTING CLONE (Windows PowerShell)
+----------------------------------------------------------
+cd D:\DevOps-Learning\project\OpsPilot-AI
+git status
+git pull --ff-only origin main
+
+If local changes exist, review and commit them or use git stash first.
+Do NOT reset --hard or delete volumes to fix an ordinary update.
+Your existing .env, data, reports and Docker volumes are preserved.
+Stop old Uvicorn/port-forward processes using Ctrl+C in their own terminals.
+
+1. RECOMMENDED: DOCKER DESKTOP (Windows PowerShell)
+--------------------------------------------------
+Prerequisites: Git, Docker Desktop with Linux containers and Compose v2,
+and PowerShell. Start Docker Desktop and wait until its engine is ready.
+Fresh clone:
+  git clone https://github.com/pkiran1004/OpsPilot-AI.git
+  cd OpsPilot-AI
+
+Existing or fresh clone:
+  powershell -ExecutionPolicy Bypass -File scripts/setup.ps1
+  docker compose ps
+  docker compose exec api python -m backend.create_admin
+
+Enter an administrator username and a unique password (12+ characters).
+The setup script creates .env and a random JWT signing secret only when
+.env is missing. If an admin already exists, sign in with that account.
+Never paste passwords, .env or tokens into GitHub issues.
+
+Open http://127.0.0.1:8001/ui/
+Health: http://127.0.0.1:8001/health
+Readiness: http://127.0.0.1:8001/ready
+Swagger: http://127.0.0.1:8001/docs
+Service telemetry: http://127.0.0.1:8001/metrics
+
+To use a different port, add OPSPILOT_PORT=8006 to .env, then:
+  docker compose up -d --build --wait
+Use http://127.0.0.1:8006/ui/ instead. Keep bindings local.
+Update: git pull --ff-only origin main; docker compose up -d --build --wait
+Stop: docker compose down
+Never use docker compose down -v unless you intentionally want data deleted.
+Linux/WSL equivalent: bash scripts/setup.sh
+
+2. NATIVE PYTHON + REACT (your current PowerShell workflow)
+---------------------------------------------------------
+Prerequisites: Python 3.12 (or 3.13), Node.js 24, npm and Git.
+  python --version
+  node --version
+  npm --version
+  powershell -ExecutionPolicy Bypass -File scripts/setup.ps1 -Native
+  .\.venv\Scripts\python.exe -m backend.create_admin
+  .\.venv\Scripts\python.exe -m uvicorn backend.api:app --host 127.0.0.1 --port 8005
+
+Open http://127.0.0.1:8005/ui/
+If your existing .venv uses an unsupported Python version, create a new
+environment with py -3.12 -m venv .venv-new and use its python executable.
+Do not delete existing DB files. If .env was already present, verify that
+OPSPILOT_JWT_SECRET is 32+ characters and OPSPILOT_AWS_MODE=demo.
+For actual host diagnostics use native mode, not a container.
+Linux/WSL: bash scripts/setup.sh --native, then use .venv/bin/python.
+UI development: npm run dev from frontend/react-app while API runs on 8005;
+open http://127.0.0.1:5173/ui/. Rebuild and restart API for packaged UI.
+
+3. FIRST DEMO (no AWS or Kubernetes credentials needed)
+------------------------------------------------------
+Sign in. Refresh Overview. Save a diagnostic snapshot; repeat later.
+History shows measured samples, not invented time series.
+Service Health shows process-lifetime request counts, 5xx and mean duration.
+AWS Cloud: set OPSPILOT_AWS_MODE=demo in .env and restart. Data is synthetic.
+Kubernetes: disabled is expected for default native/Compose mode.
+AI Assistant: choose Knowledge base, Rules, Keyword; ask "Why is CPU high?"
+Pipeline: Load sample, Analyze failure, export JSON.
+Incidents: Create a simulated incident, assign severity, add investigation
+note, move OPEN -> INVESTIGATING -> RESOLVED -> CLOSED, export RCA.
+Runbooks: search "memory", "CPU" or "Kubernetes".
+API docs: use Authorize with your own local administrator credentials.
+
+4. PROMETHEUS + GRAFANA (Docker Compose, optional)
+------------------------------------------------
+Start the Docker base setup first. In .env, set a strong unique value:
+  GRAFANA_ADMIN_PASSWORD=your-own-strong-password
+Do not include that example literal in a real deployment.
+  docker compose -f docker-compose.yml -f compose.monitoring.yml up -d --wait
+  docker compose -f docker-compose.yml -f compose.monitoring.yml ps
+Open http://127.0.0.1:9090/targets -> opspilot should be UP.
+Open http://127.0.0.1:3000/ -> user admin, your Grafana password.
+Dashboards -> OpsPilot AI -> OpsPilot AI | API reliability.
+Generate traffic using Refresh and other dashboard actions; wait 1-5 minutes.
+Prometheus queries: up{job="opspilot"}, rate(opspilot_http_requests_total[5m])
+Alert rules: unavailable scrape and sustained high 5xx ratio.
+Alerts are visible in Prometheus; no notification receiver is configured.
+Monitoring retention: 7 days. Prometheus/Grafana are optional local services.
+Existing Grafana volumes retain the password configured at first startup.
+Stop all: docker compose -f docker-compose.yml -f compose.monitoring.yml down
+
+5. KUBERNETES + HELM (recommended fresh kind lab)
+-----------------------------------------------
+Install Docker Desktop, kind, kubectl and Helm separately. Confirm context.
+  kind get clusters
+  kubectl config current-context
+If no lab exists: kind create cluster --name opspilot
+Use only your local cluster for these commands.
+  kubectl config use-context kind-opspilot
+  docker build -t opspilot-ai:1.0.0 .
+  kind load docker-image opspilot-ai:1.0.0 --name opspilot
+  kubectl create namespace opspilot-helm
+
+Create the signing secret ONCE without printing its value (PowerShell):
+  python -c "import json,secrets; print(json.dumps({'apiVersion':'v1','kind':'Secret','metadata':{'name':'opspilot-secret','namespace':'opspilot-helm'},'type':'Opaque','stringData':{'OPSPILOT_JWT_SECRET':secrets.token_urlsafe(48)}}))" | kubectl --context kind-opspilot create -f -
+
+AlreadyExists means keep the existing valid secret; do not rotate blindly.
+  helm lint infrastructure/helm/opspilot
+  helm upgrade --install opspilot infrastructure/helm/opspilot -n opspilot-helm --wait --timeout 5m
+  kubectl -n opspilot-helm get all,pvc
+  kubectl -n opspilot-helm rollout status deploy/opspilot-opspilot
+  kubectl -n opspilot-helm exec -it deploy/opspilot-opspilot -- python -m backend.create_admin
+  kubectl -n opspilot-helm port-forward --address 127.0.0.1 svc/opspilot-opspilot 8003:8000
+Open http://127.0.0.1:8003/ui/. Kubernetes tab reads only this namespace.
+In another terminal:
+  kubectl auth can-i list pods --as=system:serviceaccount:opspilot-helm:opspilot-opspilot -n opspilot-helm
+  kubectl auth can-i get secrets --as=system:serviceaccount:opspilot-helm:opspilot-opspilot -n opspilot-helm
+Expected: yes for pods, no for secrets.
+With locally built tags, explicitly restart deployment after loading new image
+or use a new immutable tag with --set image.tag=... to trigger rollout.
+Helm uses single-replica Recreate + SQLite PVC; reports are ephemeral in chart.
+Uninstall is destructive to chart-owned PVCs: back up before helm uninstall.
+
+6. EXISTING RAW MANIFESTS + POSTGRESQL (advanced, optional)
+---------------------------------------------------------
+Your original namespace opspilot and deployment remain separate from Helm.
+This path expects PostgreSQL credentials and migration and uses
+opspilot-ai:1.0.0-aws. Reuse your existing Secrets if already configured.
+  docker build -t opspilot-ai:1.0.0-aws .
+  kind load docker-image opspilot-ai:1.0.0-aws --name opspilot
+  kubectl --context kind-opspilot apply -f infrastructure/kubernetes/namespace.yaml
+  kubectl -n opspilot get secrets
+If opspilot-secret is absent, create it as in step 5 (replace namespace
+opspilot-helm with opspilot). If opspilot-postgres-secret is absent, create
+it ONCE using the following command (the three keys must agree):
+  python -c "import json,secrets; a=secrets.token_hex(32); b=secrets.token_hex(32); print(json.dumps({'apiVersion':'v1','kind':'Secret','metadata':{'name':'opspilot-postgres-secret','namespace':'opspilot'},'type':'Opaque','stringData':{'POSTGRES_PASSWORD':a,'OPSPILOT_DB_PASSWORD':b,'OPSPILOT_DATABASE_URL':'postgresql+psycopg://opspilot:'+b+'@opspilot-postgres:5432/opspilot'}}))" | kubectl --context kind-opspilot create -f -
+Do not re-create the DB Secret over an existing PostgreSQL volume.
+  kubectl --context kind-opspilot apply -f infrastructure/kubernetes/postgres/postgres.yaml
+  kubectl -n opspilot rollout status statefulset/opspilot-postgres --timeout=300s
+  kubectl --context kind-opspilot apply -f infrastructure/kubernetes/
+  kubectl -n opspilot rollout restart deployment/opspilot-ai
+  kubectl -n opspilot rollout status deployment/opspilot-ai --timeout=300s
+  kubectl -n opspilot exec -it deployment/opspilot-ai -- python -m backend.create_admin
+  kubectl -n opspilot port-forward --address 127.0.0.1 svc/opspilot-ai 8002:8000
+Open http://127.0.0.1:8002/ui/. Use 8004 if 8002 is occupied.
+The init container runs Alembic migrations automatically. For migration
+failures: kubectl -n opspilot logs deployment/opspilot-ai -c database-migrations
+Back up data before any migration or storage change. Do not delete PVCs to
+recover from password or migration errors.
+
+7. OPTIONAL NATIVE KUBERNETES / OLLAMA / AWS
+-------------------------------------------
+Native Kubernetes: set these in .env, then restart native Uvicorn:
+  OPSPILOT_KUBE_MODE=local
+  OPSPILOT_KUBE_NAMESPACE=opspilot
+  OPSPILOT_KUBE_CONTEXT=kind-opspilot
+Use a trusted kubeconfig with namespace-scoped read access. A regular kind
+admin kubeconfig has much broader privileges; use the Helm path instead
+for a least-privilege demo. Do not put kubeconfig contents in Git.
+A 503 means configuration, credentials, namespace or connectivity failure.
+
+Native Ollama: install Ollama independently, then:
+  ollama pull qwen2.5:1.5b
+  ollama pull nomic-embed-text:v1.5
+Set OPSPILOT_LLM_ENABLED=true, OPSPILOT_RAG_ENABLED=true in .env and restart.
+The default loopback Ollama endpoint is allowed. Rules work without Ollama.
+For original raw Kubernetes deployment, load Ollama image separately,
+apply infrastructure/kubernetes/ollama/ollama.yaml, pull models using
+kubectl exec, and enable flags in ConfigMap only when Ollama is ready.
+
+AWS demo (no cloud calls): OPSPILOT_AWS_MODE=demo.
+Live native AWS (authorized lab only; charges may apply):
+  aws sso login --profile opspilot-lab
+  aws sts get-caller-identity --profile opspilot-lab
+Set AWS_PROFILE=opspilot-lab, OPSPILOT_AWS_REGION=ap-southeast-2,
+OPSPILOT_AWS_MODE=live in .env and restart native Uvicorn.
+The EC2 collector filters Project=OpsPilot (check backend/aws_monitor.py).
+If CLI reports partial credentials, inspect %USERPROFILE%\.aws\credentials
+for the incomplete profile; back up and correct/remove only the stale
+entry (do not delete unrelated profiles). Use SSO, not permanent access keys.
+If identity/permissions are inadequate, keep demo mode; do not bypass IAM.
+S3 archive is optional: configure bucket, expected owner and scoped write
+permissions using infrastructure/aws/iam-policy.json. Never commit secrets.
+Compose defaults to demo; native is recommended for local AWS SSO.
+
+8. TERRAFORM (optional, no automatic cloud provisioning)
+------------------------------------------------------
+From infrastructure/terraform:
+  terraform fmt -check -recursive
+  terraform init
+  terraform validate
+  terraform test
+Mock tests exercise configuration without real AWS provisioning.
+Copy terraform.tfvars.example to terraform.tfvars; use your approved lab
+account and globally unique bucket. EC2 defaults disabled. Authenticate
+using SSO and correct region. Run terraform plan first; don't use apply
+unless you understand resources, IAM permissions, costs and cleanup.
+S3 versioning, VPC and optional EC2 may incur charges.
+Do not commit state, tfvars or plan files. Never grant broad IAM to fix denial.
+
+9. ANSIBLE (WSL/Linux with Docker daemon access)
+-----------------------------------------------
+  cd /mnt/d/DevOps-Learning/project/OpsPilot-AI
+  python3 -m venv ~/opspilot-ansible-venv
+  source ~/opspilot-ansible-venv/bin/activate
+  pip install 'ansible-core>=2.17,<2.20' requests
+  ansible-galaxy collection install -r infrastructure/ansible/requirements.yml
+  ansible-playbook -i infrastructure/ansible/inventory/hosts.yml infrastructure/ansible/site.yml --syntax-check
+  ansible-playbook -i infrastructure/ansible/inventory/hosts.yml infrastructure/ansible/site.yml
+  docker exec -it opspilot-ansible python -m backend.create_admin
+Open http://127.0.0.1:8010/ui/. The roles validate Docker, build the image,
+create networks/volumes, start a restricted container and verify readiness.
+JWT generated/stored in ~/.local/share/opspilot-ansible, outside the repo.
+Inspect the correct container: docker inspect opspilot-ansible
+The role builds on every run to pick up source changes; persistent state
+and secret survive reruns. Do not use kind's control plane as your target.
+
+10. JENKINS CI/CD + GITHUB ACTIONS
+---------------------------------
+GitHub: Actions -> OpsPilot CI. It runs backend tests, frontend lint/build,
+Helm/Terraform/Ansible checks, container smoke and Trivy vulnerability gate.
+A tagged release vX.Y.Z publishes version and commit tags to GHCR only after
+test/build/scan gates. No cloud deployment is automatic. Configure GHCR
+package visibility/access deliberately. Do not push a tag merely to test.
+Jenkins: install/configure Jenkins on a dedicated trusted Linux agent,
+label agent "opspilot", install Python 3.12, Node 24, npm, Docker, Git.
+Create Pipeline from SCM -> Git -> repository -> main -> Jenkinsfile.
+Build Now -> view Checkout, Validate, Build image, Smoke test, Security gate.
+The Jenkinsfile uses Docker for trusted project builds; Docker access is
+privileged. Never run untrusted PR code on that agent. No live deployment.
+Scan fails if fixable HIGH or CRITICAL issues are found; review/remediate
+rather than bypassing the gate. Registry/database/network access required.
+
+11. ARGO CD GITOPS (optional)
+----------------------------
+Install Argo CD in your local kind cluster using its official install guide.
+Create separate namespace opspilot-gitops; create opspilot-secret there as
+in step 5 (replace namespace). Load opspilot-ai:1.0.0 into kind or set
+a valid registry image/tag in infrastructure/gitops/application.yaml.
+  kubectl --context kind-opspilot apply -f infrastructure/gitops/application.yaml
+  kubectl -n argocd get applications
+Use Argo CD UI to inspect the diff and manually Sync the application.
+No automatic pruning or automated sync is enabled. To use GitOps image
+updates, commit an immutable image tag/digest change and review the diff.
+  kubectl -n opspilot-gitops get pods,pvc
+  kubectl -n opspilot-gitops exec -it deploy/opspilot-opspilot -- python -m backend.create_admin
+  kubectl -n opspilot-gitops port-forward --address 127.0.0.1 svc/opspilot-opspilot 8007:8000
+Open http://127.0.0.1:8007/ui/. Do not also Helm-install same release there.
+
+12. TEST & TROUBLESHOOT
+-----------------------
+Native PowerShell:
+  .\.venv\Scripts\python.exe -m compileall -q backend tests
+  $env:OPSPILOT_DB_PATH = "$env:TEMP\opspilot-test.db"
+  .\.venv\Scripts\python.exe -m pytest -q
+  Remove-Item Env:OPSPILOT_DB_PATH
+  cd frontend/react-app
+  npm ci
+  npm run lint
+  npm run build
+  cd ../..
+Port occupied: choose alternate port; inspect Get-NetTCPConnection
+-LocalPort 8005 -ErrorAction SilentlyContinue. Do not terminate unknown
+processes. Stop your own port-forward/Uvicorn in its own terminal.
+401: expired token or invalid login; sign in again.
+503 for auth: missing/short signing secret, restart after correcting.
+503 for AWS: demo mode if not using live credentials; re-login SSO if live.
+503 for Kubernetes: check integration mode, RBAC, and configured context.
+404 /ui/: run npm build and restart the API.
+No history chart: save snapshots; viewer cannot write.
+Docker: docker compose logs --tail 100 api; docker compose ps
+Kubernetes: kubectl -n <namespace> describe pod <pod>; kubectl -n <namespace> logs deploy/<name>
+Never publish unredacted logs, tokens, reports, or infrastructure details.
+Production checklist: TLS/ingress, rate limits, managed identity/secrets,
+backup/restore, storage retention, HA database & scaling, supply-chain review,
+notification receivers, vulnerability remediation and operational approval.
+This is a portfolio/lab application, not a certified production service.

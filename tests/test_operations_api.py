@@ -65,3 +65,14 @@ def test_oversize_log_is_not_echoed(client):
     )
     assert response.status_code == 422
     assert secret not in response.text
+
+
+def test_integrations_configuration(client, monkeypatch):
+    monkeypatch.setenv("OPSPILOT_AWS_MODE", "demo")
+    monkeypatch.setenv("OPSPILOT_KUBE_MODE", "disabled")
+    monkeypatch.setenv("OPSPILOT_JWT_SECRET", "sensitive-value")
+    result = client.get("/api/v1/operations/integrations")
+    assert result.status_code == 200
+    assert result.json()["aws"] == "demo"
+    assert result.json()["kubernetes"] == "disabled"
+    assert "sensitive-value" not in result.text

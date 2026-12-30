@@ -30,7 +30,8 @@ def kubernetes_report():
         ConfigException,
         RuntimeError,
         HTTPError,
-        OSError
+        OSError,
+    ValueError
     ):
 
         raise HTTPException(

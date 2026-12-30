@@ -1,10 +1,10 @@
 import { useCallback, useState, type FormEvent } from 'react'
-import { Trends, PipelineAnalyzer, Runbooks } from './Operations'
+import { Trends, PipelineAnalyzer, Runbooks, ServiceHealth } from './Operations'
 import { api, ApiError, json, downloadJson } from './api'
 import './App.css'
 
 type Page = 'Overview' | 'Kubernetes' |
-  'AI Assistant' | 'Incidents' | 'History' | 'AWS Cloud' | 'Pipeline' | 'Runbooks'
+  'AI Assistant' | 'Incidents' | 'History' | 'AWS Cloud' | 'Pipeline' | 'Runbooks' | 'Service Health'
 
 type User = {
   username: string
@@ -29,7 +29,12 @@ type Diagnostics = {
   [key: string]: unknown
 }
 
+type Integrations = { aws: string; kubernetes: string; llm_enabled: boolean; rag_enabled: boolean; database: string }
+
 type KubernetesReport = {
+  truncated: boolean
+  deployments: { name: string; desired_replicas: number; ready_replicas: number; available_replicas: number; health_status: string }[]
+  events: { resource: string; type: string; reason: string; count: number }[]
   namespace: string
   summary: {
     total_pods: number
@@ -41,6 +46,9 @@ type KubernetesReport = {
     name: string
     phase: string
     health_status: string
+    ready: boolean
+    containers: {restart_count: number}[]
+    findings: { reason: string; severity: string; recommendation: string }[]
   }[]
 }
 
@@ -68,12 +76,8 @@ type AIResponse = {
 }
 
 const pages: Page[] = [
-  'Overview',
-  'Kubernetes',
-  'AI Assistant',
-  'Incidents',
-  'History',
-  'AWS Cloud', 'Pipeline', 'Runbooks',
+  'Overview', 'Service Health', 'Kubernetes', 'AWS Cloud', 'Incidents',
+  'History', 'AI Assistant', 'Pipeline', 'Runbooks',
 ]
 
 function Metric({ title, value }: {
@@ -83,10 +87,11 @@ function Metric({ title, value }: {
   const valid = typeof value === 'number' && Number.isFinite(value)
 
   return (
-    <div className="panel">
+    <div className="panel metric-card">
       <span>{title}</span>
       <h2>{valid ? `${value.toFixed(1)}%` : 'Unavailable'}</h2>
-      <progress
+      <progress className={valid && value >= 90 ? "critical" : valid && value >= (title === "CPU usage" ? 70 : 80) ? "warning" : ""}
+        aria-label={title}
         max={100}
         value={valid ? Math.min(100, Math.max(0, value)) : 0}
       />
@@ -118,6 +123,8 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null)
   const [page, setPage] = useState<Page>('Overview')
   const [busy, setBusy] = useState(false)
+  const [integrations, setIntegrations] = useState<Integrations | null>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
   const [incidentFilter, setIncidentFilter] = useState('All')
   const [podSearch, setPodSearch] = useState('')
@@ -150,6 +157,8 @@ export default function App() {
   const logout = useCallback(() => {
     setToken('')
     setUser(null)
+    setIntegrations(null)
+    setMenuOpen(false)
     setDiagnostics(null)
     setKubernetes(null)
     setIncidents([])
@@ -210,18 +219,23 @@ export default function App() {
       setToken(result.access_token)
       setUser(currentUser)
 
-      setDiagnostics(await api<Diagnostics>(
-        '/api/v1/diagnostics',
-        result.access_token,
-      ))
+      const [report, config] = await Promise.all([
+        api<Diagnostics>('/api/v1/diagnostics', result.access_token),
+        api<Integrations>('/api/v1/operations/integrations', result.access_token),
+      ])
+      setDiagnostics(report)
+      setIntegrations(config)
     })
   }
 
   async function loadPage(next: Page) {
     setPage(next)
+    setMenuOpen(false)
     setRefreshKey(key => key + 1)
 
     await run(async () => {
+      const config = await api<Integrations>('/api/v1/operations/integrations', token)
+      setIntegrations(config)
       if (next === 'Overview') {
         setDiagnostics(await api<Diagnostics>(
           '/api/v1/diagnostics', token,
@@ -230,7 +244,7 @@ export default function App() {
 
       if (next === 'Kubernetes') {
         setKubernetes(null)
-        setKubernetes(await api<KubernetesReport>(
+        if (config.kubernetes !== 'disabled') setKubernetes(await api<KubernetesReport>(
           '/api/v1/kubernetes/report', token,
         ))
       }
@@ -250,7 +264,7 @@ export default function App() {
   setCloudReport(null)
   setCloudArchive(null)
 
-  setCloudReport(await api<AWSReport>(
+  if (config.aws !== 'disabled') setCloudReport(await api<AWSReport>(
     '/api/v1/aws/report',
     token,
   ))
@@ -388,22 +402,24 @@ export default function App() {
       <aside className="sidebar">
         <div className="brand"><span className="brand-mark">OP</span><div><h2>OpsPilot AI</h2><small>Infrastructure console</small></div></div>
 
-        <nav>
+        <button className="mobile-toggle secondary" aria-expanded={menuOpen} onClick={() => setMenuOpen(v => !v)}>Navigation {menuOpen ? "−" : "+"}</button>
+        <nav className={menuOpen ? "open" : ""}>
           {pages.map(item => (
             <button
               key={item}
               className={page === item ? 'active' : ''}
+              aria-current={page === item ? "page" : undefined}
               onClick={() => loadPage(item)}
               disabled={busy}
             >
-              {({Overview:'◉', Kubernetes:'⬡', 'AI Assistant':'✦', Incidents:'△', History:'◷', 'AWS Cloud':'☁', Pipeline:'⇄', Runbooks:'▤'}[item])} <span>{item}</span>
+              {({Overview:'◉', 'Service Health':'∿', Kubernetes:'⬡', 'AI Assistant':'✦', Incidents:'△', History:'◷', 'AWS Cloud':'☁', Pipeline:'⇄', Runbooks:'▤'}[item])} <span>{item}</span>
             </button>
           ))}
         </nav>
 
         <div className="account">
           <strong>{user.username}</strong>
-          <small>{user.role}</small>
+          <small className="role-label">{user.role} · authenticated</small>
           <button disabled={busy} onClick={logout}>Sign out</button>
         </div>
       </aside>
@@ -412,11 +428,11 @@ export default function App() {
         <header>
           <div>
             <h1>{page}</h1>
-            <span>{page === "Overview" ? "Host health, resource utilization and operational evidence" : "Infrastructure operations"}</span>
+            <span>{({Overview:"Host health and operational evidence", "Service Health":"API reliability and request telemetry", Kubernetes:"Namespace workload health", "AWS Cloud":"EC2 and CloudWatch observations", Incidents:"Investigation, resolution and RCA", History:"Persistent diagnostic snapshots", "AI Assistant":"Evidence-based troubleshooting", Pipeline:"CI/CD failure investigation", Runbooks:"Operational knowledge base"})[page]}</span>
           </div>
 
           <button disabled={busy} onClick={() => loadPage(page)}>
-            Refresh
+            ↻ Refresh
           </button>
         </header>
 
@@ -434,6 +450,14 @@ export default function App() {
               <Metric title="Highest disk usage" value={diskUsage} />
             </div>
 
+            <section className="integration-strip" aria-label="Integration configuration">
+              {[
+                {name:"AWS", value:integrations?.aws, target:"AWS Cloud" as Page},
+                {name:"Kubernetes", value:integrations?.kubernetes, target:"Kubernetes" as Page},
+                {name:"AI provider", value:integrations?.llm_enabled ? "Local LLM" : "Offline rules", target:"AI Assistant" as Page},
+                {name:"Storage", value:integrations?.database, target:"History" as Page},
+              ].map(item => <button key={item.name} className="integration-item" onClick={() => loadPage(item.target)} disabled={busy}><span>{item.name}</span><strong>{item.value ?? "Unknown"}</strong><span className="integration-arrow">→</span></button>)}
+            </section>
             <section className="panel">
               <div className="panel-heading"><div><h2>Health assessment</h2><p>{diagnostics?.health_analysis?.assessment_complete ? "CPU, memory and disk assessment complete" : "Some resource measurements may be unavailable"}</p></div></div>
               {diagnostics?.health_analysis?.findings?.length ? diagnostics.health_analysis.findings.map((finding, i) => <div className="finding compact" key={i}><strong>{finding.resource}{finding.device ? ` · ${finding.device}` : ""}</strong><span className={`status ${finding.status.toLowerCase()}`}>{finding.status}</span></div>) : <p className="muted">{diagnostics?.health_analysis?.overall_health === "NORMAL" ? "No resource threshold violations detected." : "No confirmed findings available."}</p>}
@@ -476,10 +500,11 @@ export default function App() {
           </>
         )}
 
+        {page === 'Service Health' && <ServiceHealth token={token} refreshKey={refreshKey} onExpired={logout} />}
         {page === 'Pipeline' && <PipelineAnalyzer token={token} onExpired={logout} />}
         {page === 'Runbooks' && <Runbooks token={token} onExpired={logout} />}
 
-        {page === 'Kubernetes' && !kubernetes && !busy && <section className="panel"><h2>Connect a Kubernetes cluster</h2><p className="muted">The Kubernetes collector requires an in-cluster service account with read-only access to the configured namespace. See the deployment guide.</p></section>}
+        {page === 'Kubernetes' && !kubernetes && !busy && <section className="panel"><h2>Connect a Kubernetes cluster</h2><p className="muted">Kubernetes monitoring is disabled or unavailable. Use the Helm deployment for namespace-scoped access, or configure a trusted local kubeconfig. See Setup.txt.</p></section>}
         {page === 'Kubernetes' && kubernetes && (
           <>
             <div className="metrics">
@@ -500,7 +525,7 @@ export default function App() {
                     <tr>
                       <th>Pod</th>
                       <th>Phase</th>
-                      <th>Health</th>
+                      <th>Ready</th><th>Restarts</th><th>Health</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -508,18 +533,24 @@ export default function App() {
                       <tr key={pod.name}>
                         <td>{pod.name}</td>
                         <td>{pod.phase}</td>
-                        <td>{pod.health_status}</td>
+                        <td>{pod.ready ? "Yes" : "No"}</td><td>{pod.containers.reduce((n,c) => n+c.restart_count, 0)}</td><td><span className={`status ${pod.health_status.toLowerCase()}`}>{pod.health_status}</span></td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
 
+              {kubernetes.truncated && <p className="notice">Collection capped at 100 objects per resource type.</p>}
               <details>
                 <summary>Full Kubernetes report</summary>
                 <RawData data={kubernetes} />
               </details>
             </section>
+            <div className="two-column">
+              <section className="panel"><h2>Deployments</h2>{kubernetes.deployments.length ? <div className="table-wrap"><table><thead><tr><th>Name</th><th>Ready / desired</th><th>Health</th></tr></thead><tbody>{kubernetes.deployments.map(d => <tr key={d.name}><td>{d.name}</td><td>{d.ready_replicas} / {d.desired_replicas}</td><td><span className={`status ${d.health_status.toLowerCase()}`}>{d.health_status}</span></td></tr>)}</tbody></table></div> : <p className="muted">No deployments in namespace.</p>}</section>
+              <section className="panel"><h2>Pod findings</h2>{kubernetes.pods.some(p => p.findings.length) ? kubernetes.pods.flatMap(p => p.findings.map((f,i) => <article className="finding" key={p.name+i}><span className={`status ${f.severity.toLowerCase()}`}>{f.reason}</span><h3>{p.name}</h3><p>{f.recommendation}</p></article>)) : <p className="muted">No pod health findings returned.</p>}</section>
+            </div>
+            <section className="panel"><h2>Namespace events</h2>{kubernetes.events.length ? <div className="table-wrap"><table><thead><tr><th>Resource</th><th>Type</th><th>Reason</th><th>Count</th></tr></thead><tbody>{kubernetes.events.map((e,i) => <tr key={i}><td>{e.resource ?? "Unknown"}</td><td>{e.type}</td><td>{e.reason}</td><td>{e.count ?? "—"}</td></tr>)}</tbody></table></div> : <p className="muted">No recent events returned.</p>}</section>
           </>
         )}
 
@@ -533,7 +564,7 @@ export default function App() {
                   onChange={e => setSource(e.target.value)}>
                   <option value="knowledge">Knowledge base</option>
                   <option value="system">System diagnostics</option>
-                  <option value="kubernetes">Kubernetes</option>
+                  <option value="kubernetes" disabled={integrations?.kubernetes === "disabled"}>Kubernetes</option>
                 </select>
               </label>
 
@@ -541,7 +572,7 @@ export default function App() {
                 <select value={provider}
                   onChange={e => setProvider(e.target.value)}>
                   <option value="rules">Rule-based</option>
-                  <option value="local_llm">Local LLM</option>
+                  <option value="local_llm" disabled={!integrations?.llm_enabled}>Local LLM</option>
                 </select>
               </label>
 
@@ -549,14 +580,16 @@ export default function App() {
                 <select value={retrieval}
                   onChange={e => setRetrieval(e.target.value)}>
                   <option value="keyword">Keyword</option>
-                  <option value="semantic">Semantic RAG</option>
+                  <option value="semantic" disabled={!integrations?.rag_enabled}>Semantic RAG</option>
                 </select>
               </label>
 
               <textarea
                 value={question}
                 onChange={e => setQuestion(e.target.value)}
-                placeholder="Why is my Kubernetes pod failing?"
+                aria-label="Troubleshooting question"
+                maxLength={500}
+                placeholder="Why is CPU utilization high?"
                 required
                 rows={4}
               />
@@ -599,13 +632,13 @@ export default function App() {
                 <h2>Create incident</h2>
 
                 <form onSubmit={createIncident}>
-                  <input name="title" placeholder="Incident title" minLength={5} maxLength={200}
+                  <input aria-label="Incident title" name="title" placeholder="Incident title" minLength={5} maxLength={200}
                     required />
 
-                  <textarea name="description"
+                  <textarea aria-label="Incident description" name="description"
                     placeholder="Incident description" minLength={10} maxLength={2000} required />
 
-                  <select name="severity">
+                  <select aria-label="Severity" name="severity">
                     <option>LOW</option>
                     <option>MEDIUM</option>
                     <option>HIGH</option>
@@ -780,7 +813,7 @@ export default function App() {
                     ? 'N/A'
                     : `${instance.cpu_usage_percent}%`}
                 </td>
-                <td>{instance.health_status}</td>
+                <td><span className={`status ${instance.health_status.toLowerCase()}`}>{instance.health_status}</span></td>
               </tr>
             ))}
           </tbody>

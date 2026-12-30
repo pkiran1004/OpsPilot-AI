@@ -1,0 +1,6 @@
+OpsPilot AI runs using a single persistent SQLite database.
+Ensure Secret {{ .Values.existingSecret }} contains OPSPILOT_JWT_SECRET.
+kubectl -n {{ .Release.Namespace }} rollout status deployment/{{ include "opspilot.name" . }}
+kubectl -n {{ .Release.Namespace }} exec -it deployment/{{ include "opspilot.name" . }} -- python -m backend.create_admin
+kubectl -n {{ .Release.Namespace }} port-forward service/{{ include "opspilot.name" . }} 8003:8000
+Open http://127.0.0.1:8003/ui/

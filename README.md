@@ -8,10 +8,13 @@
 ![Docker](https://img.shields.io/badge/Docker-Container-2496ED?logo=docker&logoColor=white)
 ![Kubernetes](https://img.shields.io/badge/Kubernetes-Read--only-326CE5?logo=kubernetes&logoColor=white)
 ![AWS](https://img.shields.io/badge/AWS-EC2%20%7C%20CloudWatch-FF9900?logo=amazonwebservices&logoColor=white)
+[![OpsPilot CI](https://github.com/pkiran1004/OpsPilot-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/pkiran1004/OpsPilot-AI/actions/workflows/ci.yml)
 
 OpsPilot AI is a DevOps/SRE portfolio application that turns infrastructure observations into actionable investigation workflows. It combines operating-system telemetry, persistent diagnostic evidence, structured incident response, searchable runbooks, and optional local-model explanations in one authenticated React console.
 
 The design prioritizes **evidence over speculation, explicit permissions, reproducible troubleshooting and local-first operation**. It does not execute AI-generated commands, change Kubernetes resources, or automatically remediate systems.
+
+**Start here:** [Setup.txt — full Windows, WSL, Docker, Kubernetes, AWS and CI/CD instructions](Setup.txt)
 
 [Features](#features) · [Architecture](#architecture) · [Quick start](#quick-start) · [Integrations](#optional-integrations) · [API](#api-reference) · [Testing](#testing-and-quality) · [Security](#security-and-operational-boundaries)
 
@@ -28,11 +31,14 @@ The design prioritizes **evidence over speculation, explicit permissions, reprod
 | Kubernetes | Namespace-scoped pod/deployment health, readiness, failure reasons and recommendations | In-cluster service account |
 | AWS | EC2, CloudWatch CPU data, report export, optional operator-approved S3 archive | Demo mode or read-oriented IAM access; archive permission is separate |
 | Authentication | JWT access tokens, Argon2 password hashing, admin/operator/viewer roles | Explicit local administrator setup |
-| Deployment & quality | Docker multi-stage image, non-root container, Compose persistence, Kubernetes manifests, Alembic migrations, automated tests | Docker/Kubernetes as needed |
+| Service reliability | API route requests, 5xx ratio, mean duration and database readiness; Prometheus scrape endpoint | No additional service |
+| Observability | Provisioned Grafana dashboard, request rate, p95 latency, error ratio, scrape availability and alert rules | Optional Compose monitoring stack |
+| Deployment & quality | Non-root Docker, Compose persistence, Kubernetes RBAC, PostgreSQL migrations, Ansible, Helm and manual Argo CD GitOps | Docker/Kubernetes as needed |
+| Delivery & security | GitHub Actions and Jenkins pipeline, container smoke tests, Trivy gate; tagged GHCR package publishing | Trusted CI runner and registry access |
 
 ### Console views
 
-The following screenshots are from the running React dashboard with **synthetic demo telemetry** and a sample CI/CD failure log, rather than personal or production infrastructure.
+The following are **reference screenshots of the earlier console**, captured with synthetic demo telemetry and a sample CI/CD failure log. The current console adds service-reliability telemetry, integration configuration cards, deployment/event tables, and mobile navigation. Screenshots are illustrative, not evidence of production performance.
 
 ![Host overview with resource history, health assessment, processes and network](docs/screenshots/overview.jpg)
 
@@ -41,6 +47,7 @@ The following screenshots are from the running React dashboard with **synthetic 
 | Workspace | Operator workflow |
 |---|---|
 | **Overview** | Refresh current metrics, inspect findings, save snapshots, follow resource trends and inspect processes/network. |
+| **Service Health** | Inspect request counts, 5xx ratio, mean latency, readiness and export per-route telemetry. |
 | **Kubernetes / AWS Cloud** | Inspect workload or instance status; integration failure is reported instead of showing invented data. AWS demo is explicitly marked. |
 | **AI Assistant / Runbooks** | Search runbooks and correlate guidance with current system or Kubernetes observations. |
 | **Pipeline** | Paste a sanitized log, analyze signatures, locate matching lines and export findings. |
@@ -122,8 +129,9 @@ sequenceDiagram
 | Persistence | SQLAlchemy, SQLite, PostgreSQL, Alembic |
 | Identity | JWT HS256, Argon2, role-based authorization |
 | AI / AIOps | Deterministic rules, keyword runbooks, optional Ollama local LLM and embedding retrieval |
-| Infrastructure | Docker, Docker Compose, Kubernetes manifests, AWS boto3 |
-| Quality | pytest, TypeScript build, Oxlint, GitHub Actions quality checks |
+| Infrastructure | Docker, Docker Compose, Kubernetes, Helm, Argo CD, Terraform, Ansible, AWS boto3 |
+| Observability | Prometheus metrics, Grafana provisioned dashboard and alert rules |
+| Quality | pytest, TypeScript, Oxlint, GitHub Actions, Jenkins, Trivy, GHCR |
 
 ## Quick start
 
@@ -136,78 +144,51 @@ sequenceDiagram
 
 No AWS account, Kubernetes cluster or LLM is required for the default local configuration.
 
-### Windows (PowerShell)
+### Recommended Windows quick start (Docker)
+
+For your existing clone, first review local changes with `git status` and run `git pull --ff-only origin main`. For a new clone:
 
 ```powershell
 git clone https://github.com/pkiran1004/OpsPilot-AI.git
 cd OpsPilot-AI
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-
-Copy-Item .env.example .env
-$secret = python -c "import secrets; print(secrets.token_hex(32))"
-(Get-Content .env) -replace '^OPSPILOT_JWT_SECRET=.*$', "OPSPILOT_JWT_SECRET=$secret" | Set-Content .env
-
-python -m backend.create_admin
-
-cd frontend/react-app
-npm ci
-npm run build
-cd ../..
-
-python -m uvicorn backend.api:app --host 127.0.0.1 --port 8005
-```
-
-If PowerShell policy prevents virtual-environment activation, use `.venv\Scripts\python.exe` in place of `python` throughout.
-
-### Linux / macOS
-
-```bash
-git clone https://github.com/pkiran1004/OpsPilot-AI.git
-cd OpsPilot-AI
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-
-cp .env.example .env
-python - <<'PY'
-from pathlib import Path
-import secrets
-p = Path(".env")
-p.write_text(p.read_text().replace("OPSPILOT_JWT_SECRET=", "OPSPILOT_JWT_SECRET=" + secrets.token_hex(32), 1))
-PY
-
-python -m backend.create_admin
-(cd frontend/react-app && npm ci && npm run build)
-python -m uvicorn backend.api:app --host 127.0.0.1 --port 8005
-```
-
-Administrator setup prompts for a username and a password of at least 12 characters. There are **no default production credentials**.
-
-| URL | Purpose |
-|---|---|
-| [http://127.0.0.1:8005/ui/](http://127.0.0.1:8005/ui/) | React dashboard |
-| [http://127.0.0.1:8005/docs](http://127.0.0.1:8005/docs) | Interactive API reference |
-| [http://127.0.0.1:8005/health](http://127.0.0.1:8005/health) | API liveness |
-| [http://127.0.0.1:8005/ready](http://127.0.0.1:8005/ready) | Database readiness |
-
-If `/ui/` returns 404, run the frontend build from its directory and restart Uvicorn. The original HTML dashboard remains at `/dashboard`; use the React console for the new features.
-
-### Docker Compose
-
-Create `.env` with a strong JWT secret as above, then:
-
-```bash
-docker compose up -d --build
+powershell -ExecutionPolicy Bypass -File scripts/setup.ps1
 docker compose exec api python -m backend.create_admin
 docker compose ps
-docker compose logs -f api
 ```
 
-Open **http://127.0.0.1:8001/ui/**. The database and reports use named volumes. Stop using `docker compose down`; avoid `down -v` unless you intentionally want to delete persisted data.
+Open **[http://127.0.0.1:8001/ui/](http://127.0.0.1:8001/ui/)**. Choose a unique administrator password of at least 12 characters. If you already created an administrator, use that account. The setup script creates a random signing secret only if `.env` does not exist and preserves existing data. AWS demo is enabled in the fresh environment template; Kubernetes and local models are opt-in. To change the port, set `OPSPILOT_PORT` in `.env`.
 
-Container telemetry describes the environment visible to the container, not necessarily the underlying host or every cgroup-specific limit. For direct host measurements, run the Python backend on that host.
+### Native Windows development
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/setup.ps1 -Native
+.\.venv\Scripts\python.exe -m backend.create_admin
+.\.venv\Scripts\python.exe -m uvicorn backend.api:app --host 127.0.0.1 --port 8005
+```
+
+Open [http://127.0.0.1:8005/ui/](http://127.0.0.1:8005/ui/). Native mode is recommended for direct host telemetry and AWS SSO.
+
+### Linux / WSL / macOS
+
+```bash
+bash scripts/setup.sh            # Docker
+# or
+bash scripts/setup.sh --native
+.venv/bin/python -m backend.create_admin
+.venv/bin/python -m uvicorn backend.api:app --host 127.0.0.1 --port 8005
+```
+
+Docker uses `docker compose exec api python -m backend.create_admin`. SQLite and reports use named volumes in Compose. Stop with `docker compose down`; never use `down -v` unless you intend to delete data. Container telemetry describes the environment visible to the container, not necessarily underlying physical host utilization or cgroup limits.
+
+| Route | Purpose |
+|---|---|
+| `/ui/` | Main React console |
+| `/docs` | Interactive OpenAPI |
+| `/health` | Liveness |
+| `/ready` | Database readiness |
+| `/metrics` | Internal Prometheus exposition |
+
+For the full guided procedure, including your existing kind lab and PostgreSQL, use [Setup.txt](Setup.txt).
 
 ### Development mode
 
@@ -230,7 +211,8 @@ Copy [`.env.example`](.env.example) to `.env`. Keep real secrets outside Git.
 | `OPSPILOT_JWT_SECRET` | Required, at least 32 characters | Signing secret |
 | `OPSPILOT_DB_PATH` | `data/opspilot.db` | Local SQLite location |
 | `OPSPILOT_DATABASE_URL` | Empty | SQLAlchemy connection URL; e.g. PostgreSQL |
-| `OPSPILOT_KUBE_MODE` | `disabled` / `incluster` | Enable cluster adapter |
+| `OPSPILOT_KUBE_MODE` | `disabled` / `incluster` / `local` | Enable cluster adapter |
+| `OPSPILOT_KUBE_CONTEXT` | Empty | Optional context in trusted local kubeconfig |
 | `OPSPILOT_KUBE_NAMESPACE` | `opspilot` | Namespace to inspect |
 | `OPSPILOT_LLM_ENABLED` | `false` | Enable local LLM explanations |
 | `OPSPILOT_OLLAMA_URL` | `http://127.0.0.1:11434` | Allowlisted local/cluster endpoint |
@@ -239,6 +221,8 @@ Copy [`.env.example`](.env.example) to `.env`. Keep real secrets outside Git.
 | `OPSPILOT_AWS_REGION` | `ap-south-1` | Region |
 | `OPSPILOT_AWS_BUCKET`, `OPSPILOT_AWS_BUCKET_OWNER` | Empty | Explicit S3 archive destination and expected owner |
 | `AWS_PROFILE` | Empty | Optional AWS CLI profile for local development |
+| `OPSPILOT_PORT` | 8001 | Compose loopback host port |
+| `GRAFANA_ADMIN_PASSWORD` | Required for monitoring stack | Unique Grafana administrator password |
 
 Restart the backend after changing configuration. Compose passes its explicitly configured environment variables to the service; configure optional integration variables in Compose as needed.
 
@@ -272,13 +256,63 @@ python -m backend.create_admin
 
 Back up your data before changing storage engines or migrations. The default SQLite path initializes its schema automatically.
 
+## Delivery, infrastructure and observability
+
+```mermaid
+flowchart LR
+    G["Git commit"] --> CI["GitHub Actions / Jenkins"]
+    CI --> T["Tests · lint · infrastructure validation"]
+    T --> IM["Build + smoke test"]
+    IM --> S["Trivy gate"]
+    S --> R["Tagged GHCR image"]
+    R --> H["Helm values / reviewed Git change"]
+    H --> A["Argo CD manual sync"]
+    A --> K["Kubernetes"]
+    P["Prometheus"] -->|"scrape /metrics"| K
+    F["Grafana"] --> P
+```
+
+The diagram shows the intended delivery flow, not an automatically configured production deployment. The local Helm chart defaults to a kind-loaded image; publishing and registry access are optional.
+
+| Component | Location | Operational workflow |
+|---|---|---|
+| Terraform | [infrastructure/terraform](infrastructure/terraform/) | Mock tests, secure S3/VPC and opt-in EC2; real AWS plan/apply only after authorization |
+| Ansible | [infrastructure/ansible](infrastructure/ansible/) | Preflight → build → container → verification on WSL/Linux |
+| GitHub Actions | [.github/workflows/ci.yml](.github/workflows/ci.yml) | Tests, build, Helm/Terraform/Ansible validation, smoke and Trivy gate |
+| Jenkins | [Jenkinsfile](Jenkinsfile) | Trusted Linux build agent, parallel validation, image smoke and container scan |
+| Release | [.github/workflows/release.yml](.github/workflows/release.yml) | Tag-only publication to GHCR; no automatic cloud deploy |
+| Prometheus / Grafana | [compose.monitoring.yml](compose.monitoring.yml), [monitoring config](infrastructure/monitoring/) | 15s scrape, 7d retention, dashboard provisioning and two alert rules |
+| Helm | [infrastructure/helm/opspilot](infrastructure/helm/opspilot/) | Single replica SQLite lab with PVC, probes, restricted RBAC and existing Secret |
+| Argo CD | [infrastructure/gitops/application.yaml](infrastructure/gitops/application.yaml) | Manual reviewed sync in separate namespace; no automatic prune |
+
+### Monitoring
+
+Set a unique `GRAFANA_ADMIN_PASSWORD` in your untracked `.env`, then:
+
+```bash
+docker compose -f docker-compose.yml -f compose.monitoring.yml up -d --wait
+```
+
+Open [Prometheus targets](http://127.0.0.1:9090/targets) and [Grafana](http://127.0.0.1:3000/). Use Grafana's OpsPilot AI folder. Grafana charts are actual scraped API metrics, not snapshot history; the latter stays in the OpsPilot console. Alerts are evaluated locally (no Alertmanager notification delivery). Metrics contain route templates, not raw URL IDs, users, host details or request content. The in-app service page reports current process counters; restart resets them. Keep the unauthenticated `/metrics` endpoint internal and block public ingress access.
+
+### Kubernetes with Helm / GitOps
+
+The new Helm chart provides the simplest independent local cluster path. See [Setup.txt sections 5–6](Setup.txt) for creating Secrets outside Git, loading the image into kind, verifying namespace RBAC, and running the existing PostgreSQL deployment separately. The Argo CD example requires an installed Argo CD instance, a pre-created Secret and accessible image; manual synchronization is intentional. Helm does not provision PostgreSQL or Ollama; the existing raw manifests provide those optional lab components.
+
+### CI security policy
+
+Pull requests run read-only quality checks. The Docker image gate fails on fixable HIGH/CRITICAL findings from Trivy. Review unfixed and lower-severity findings separately; a passing gate is not certification. Release publication requires a version tag and GitHub Packages permission. Jenkins requires a dedicated trusted Docker-capable agent. No workflow applies Terraform, writes live AWS data, or deploys to a real cluster automatically.
+
 ## API reference
 
 All routes under `/api/v1/` require JWT authentication except login. Obtain a token via Swagger's **Authorize** dialog (OAuth2 password flow) or submit form-encoded credentials to the login route. Writes are role-gated as shown below.
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/health`, `/ready` | Public liveness/readiness |
+| GET | `/health`, `/ready` | Local liveness/readiness |
+| GET | `/metrics` | Internal Prometheus metrics |
+| GET | `/api/v1/operations/integrations` | Configuration modes (not connectivity claims) |
+| GET | `/api/v1/operations/service` | Authenticated per-route process counters |
 | POST | `/api/v1/auth/login` | Issue access token |
 | GET | `/api/v1/auth/me` | Current user |
 | POST | `/api/v1/auth/register` | Admin-only account creation |
@@ -352,7 +386,16 @@ OpsPilot-AI/
 │   └── react-app/             # Main responsive console
 ├── infrastructure/
 │   ├── aws/                   # IAM policy example
-│   └── kubernetes/            # Deployment, RBAC, persistence, labs
+│   ├── kubernetes/            # Raw PostgreSQL deployment and labs
+│   ├── terraform/             # Optional AWS IaC and mock tests
+│   ├── ansible/               # Local deployment automation
+│   ├── monitoring/            # Prometheus/Grafana provisioning
+│   ├── helm/opspilot/         # Independent chart
+│   └── gitops/                # Argo CD manual sync
+├── scripts/                   # Windows and Linux setup
+├── Setup.txt                  # Complete runbook
+├── Jenkinsfile                # Jenkins pipeline
+├── compose.monitoring.yml     # Optional monitoring stack
 ├── migrations/                # Alembic schema migrations
 ├── tests/                     # Backend automated tests
 ├── .github/workflows/         # CI quality gates
@@ -377,7 +420,7 @@ npm run build
 
 The automated suite covers authentication and role boundaries, host health, persistence, incidents, Kubernetes classification, AWS demo behavior, local AI fallback, retrieval and operations intelligence. Tests use local/test environments and mocks where appropriate; a successful suite does not imply live AWS, Kubernetes or Ollama connectivity.
 
-CI runs backend and frontend checks independently on pushes and pull requests. Reproduce these commands locally before opening a change.
+CI runs backend, frontend and infrastructure checks on pushes and pull requests, followed by a container smoke test and security gate. The local test suite and build do not prove live cluster/cloud readiness. Reproduce the commands using a disposable database before opening a change.
 
 ## Security and operational boundaries
 
@@ -407,11 +450,10 @@ CI runs backend and frontend checks independently on pushes and pull requests. R
 ## Roadmap
 
 - Configurable background sampling and retention policy
-- Prometheus-compatible metrics and Grafana integration
 - Deployment and change correlation, notification adapters and SLO reporting
 - Additional sanitized CI/CD signatures and structured build integrations
 - Integration tests against a disposable Kubernetes cluster and AWS sandbox
-- Production hardening: external identity, TLS, rate limiting and supply-chain scanning
+- Production hardening: external identity, TLS, rate limiting, SBOM/signing and deployment policy
 
 These are future enhancements, not claims of current functionality.
 

@@ -11,6 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from backend.aws_api import router as aws_router
 from backend.operations_api import router as operations_router
+from backend.metrics import install_metrics
 
 from backend.system_info import get_system_info
 from backend.cpu_monitor import get_cpu_info
@@ -65,6 +66,8 @@ async def safe_validation_error(_request: Request, error: RequestValidationError
     ]
     return JSONResponse(status_code=422, content={"detail": details})
 
+
+install_metrics(app)
 
 app.include_router(auth_router)
 app.include_router(kubernetes_router)

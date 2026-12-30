@@ -205,16 +205,19 @@ def get_kubernetes_report():
             "OPSPILOT_KUBE_CONFIG_JSON", ""
         )
 
-        if not kube_config:
-            raise RuntimeError(
-                "Local Kubernetes credentials are missing"
+        if kube_config:
+            config.load_kube_config_from_dict(
+                json.loads(kube_config),
+                client_configuration=configuration,
+                persist_config=False
             )
-
-        config.load_kube_config_from_dict(
-            json.loads(kube_config),
-            client_configuration=configuration,
-            persist_config=False
-        )
+        else:
+            config.load_kube_config(
+                config_file=os.getenv("KUBECONFIG") or None,
+                context=os.getenv("OPSPILOT_KUBE_CONTEXT") or None,
+                client_configuration=configuration,
+                persist_config=False
+            )
 
     else:
 

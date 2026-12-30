@@ -92,3 +92,39 @@ export function Runbooks({ token, onExpired }: { token: string; onExpired: () =>
     {loading ? <p className="muted">Loading runbooks…</p> : error ? <p className="error" role="alert">{error}</p> : !filtered.length ? <p className="empty-state">No matching runbooks.</p> : <div className="runbook-grid">{filtered.map(item => <article key={item.id} className="finding"><small className="eyebrow">{item.id}</small><h3>{item.title}</h3><p>{item.possible_cause}</p><ol>{item.checks.map(check => <li key={check}>{check}</li>)}</ol><p className="recommendation">{item.recommendation}</p></article>)}</div>}
   </section>
 }
+
+type ServiceRoute = {route: string; requests: number; errors: number; duration_seconds: number; observations: number}
+export function ServiceHealth({token, refreshKey, onExpired}: {token: string; refreshKey: number; onExpired: () => void}) {
+  const [rows, setRows] = useState<ServiceRoute[]>([])
+  const [error, setError] = useState('')
+  const [ready, setReady] = useState<string>('Checking')
+  const [loaded, setLoaded] = useState(false)
+  useEffect(() => {
+    let active = true
+    Promise.allSettled([api<{routes: ServiceRoute[]}>('/api/v1/operations/service', token), api<{status:string}>('/ready')]).then(([result, readiness]) => {
+      if (!active) return
+      setReady(readiness.status === 'fulfilled' ? readiness.value.status : 'Unavailable')
+      if (result.status === 'fulfilled') { setRows(result.value.routes); setError(''); setLoaded(true) }
+      else if (result.reason instanceof ApiError && result.reason.status === 401) onExpired()
+      else setError(result.reason instanceof Error ? result.reason.message : 'Service metrics unavailable')
+    })
+    return () => { active = false }
+  }, [token, refreshKey, onExpired])
+  const total = rows.reduce((n,r) => n+r.requests, 0)
+  const failed = rows.reduce((n,r) => n+r.errors, 0)
+  const latency = rows.reduce((n,r) => n+r.duration_seconds, 0)
+  const observations = rows.reduce((n,r) => n+r.observations, 0)
+  return <>
+    {error && <div className="error" role="alert">{error}</div>}
+    <div className="metrics">
+      <div className="panel"><span>Database readiness</span><h2><span className={`status ${ready === 'ready' ? 'normal' : 'unknown'}`}>{ready}</span></h2></div>
+      <div className="panel"><span>HTTP requests</span><h2>{loaded ? total.toLocaleString() : '—'}</h2></div>
+      <div className="panel"><span>HTTP 5xx ratio</span><h2>{total ? (failed/total*100).toFixed(2)+'%' : '—'}</h2></div>
+      <div className="panel"><span>Mean latency</span><h2>{observations ? (latency/observations*1000).toFixed(1)+' ms' : '—'}</h2></div>
+    </div>
+    <section className="panel"><div className="panel-heading"><div><h2>API route telemetry</h2><p>Current API process · counters reset on restart</p></div><button className="secondary" disabled={!loaded} onClick={() => downloadJson('service-metrics.json', rows)}>Export JSON</button></div>
+      {rows.length ? <div className="table-wrap"><table><thead><tr><th>Route</th><th>Requests</th><th>5xx</th><th>Mean latency</th></tr></thead><tbody>{rows.map(r => <tr key={r.route}><td className="mono">{r.route}</td><td>{r.requests}</td><td>{r.errors}</td><td>{r.observations ? (r.duration_seconds/r.observations*1000).toFixed(1)+' ms' : '—'}</td></tr>)}</tbody></table></div> : <div className="empty-state">{loaded ? 'No completed requests recorded.' : 'Loading service metrics…'}</div>}
+    </section>
+    <section className="panel"><h2>Time-series monitoring</h2><p className="muted">Prometheus and Grafana are optional local services. Start the monitoring Compose profile using Setup.txt. The provisioned dashboard provides rates, p95 latency, error ratio and scrape availability.</p><div className="actions"><a className="external-link" href="/metrics" target="_blank" rel="noreferrer">Prometheus exposition ↗</a><a className="external-link" href="/docs" target="_blank" rel="noreferrer">API documentation ↗</a></div></section>
+  </>
+}

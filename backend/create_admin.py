@@ -23,7 +23,7 @@ def main():
 
     if password != confirmation:
         print("ERROR: Passwords do not match.")
-        return
+        return 1
 
     try:
         request = RegisterRequest(
@@ -40,6 +40,8 @@ def main():
                 "created successfully."
             )
 
+        return 0
+
     except ValidationError as error:
         print("\nERROR: Invalid registration details.")
 
@@ -47,9 +49,12 @@ def main():
             field = ".".join(map(str, issue["loc"]))
             print(f"- {field}: {issue['msg']}")
 
+        return 1
+
     except HTTPException as error:
         print(f"\nERROR: {error.detail}")
+        return 1
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

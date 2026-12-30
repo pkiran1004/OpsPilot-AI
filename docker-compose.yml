@@ -12,10 +12,12 @@ services:
     restart: unless-stopped
 
     ports:
-      - "127.0.0.1:8001:8000"
+      - "127.0.0.1:${OPSPILOT_PORT:-8001}:8000"
 
     environment:
       OPSPILOT_DB_PATH: /app/data/opspilot.db
+      OPSPILOT_AWS_MODE: ${OPSPILOT_AWS_MODE:-demo}
+      OPSPILOT_KUBE_MODE: disabled
       OPSPILOT_JWT_SECRET: ${OPSPILOT_JWT_SECRET:?Configure JWT secret in .env}
 
     volumes:

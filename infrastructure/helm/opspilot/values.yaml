@@ -1,0 +1,19 @@
+image:
+  repository: opspilot-ai
+  tag: "1.0.0"
+  pullPolicy: Never
+existingSecret: opspilot-secret
+awsMode: demo
+awsRegion: ap-south-1
+kubernetesMonitoring: true
+persistence:
+  size: 1Gi
+  storageClass: ""
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: "1"
+    memory: 768Mi
+# Single replica + Recreate intentionally protects the SQLite volume.

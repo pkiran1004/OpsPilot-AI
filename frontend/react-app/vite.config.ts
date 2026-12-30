@@ -11,6 +11,7 @@ export default defineConfig({
     proxy: {
       '/api': 'http://127.0.0.1:8005',
       '/health': 'http://127.0.0.1:8005',
+      '/metrics': 'http://127.0.0.1:8005',
       '/ready': 'http://127.0.0.1:8005',
     },
   },
