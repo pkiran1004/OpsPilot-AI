@@ -1,0 +1,13 @@
+---
+- name: Deploy OpsPilot AI
+  hosts: opspilot_servers
+
+  gather_facts: true
+
+  roles:
+    - preflight
+    - deploy
+
+    - role: verify
+      when: not ansible_check_mode
+
