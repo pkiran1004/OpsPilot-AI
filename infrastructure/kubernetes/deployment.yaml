@@ -42,7 +42,7 @@ spec:
 
         - name: opspilot-ai
 
-          image: opspilot-ai:1.0.0-ai-offline
+          image: opspilot-ai:1.0.0-local-llm
 
           imagePullPolicy: Never
 

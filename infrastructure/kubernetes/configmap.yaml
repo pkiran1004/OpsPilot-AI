@@ -10,3 +10,5 @@ data:
   PYTHONUNBUFFERED: "1"
   OPSPILOT_KUBE_MODE: "incluster"
   OPSPILOT_KUBE_NAMESPACE: "opspilot"
+  OPSPILOT_LLM_ENABLED: "true"
+  OPSPILOT_OLLAMA_URL: "http://opspilot-ollama:11434"

@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from backend.auth import get_current_user
 from backend.ai_engine import ask_assistant
+from backend.llm_provider import enrich_with_local_llm
 
 
 router = APIRouter(
@@ -32,6 +33,11 @@ class ChatRequest(BaseModel):
         "kubernetes"
     ] = "knowledge"
 
+    provider: Literal[
+        "rules",
+        "local_llm"
+    ] = "rules"
+
 
 @router.post("/chat")
 def chat(request: ChatRequest):
@@ -45,7 +51,15 @@ def chat(request: ChatRequest):
             detail="Enter a valid question"
         )
 
-    return ask_assistant(
+    result = ask_assistant(
         question,
         request.source
     )
+
+    if request.provider == "local_llm":
+
+        return enrich_with_local_llm(
+            result
+        )
+
+    return result

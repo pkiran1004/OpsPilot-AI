@@ -160,6 +160,13 @@ input::placeholder, textarea::placeholder { color: #8395ac; }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+#ai-provider {
+    padding: 10px;
+    border: 1px solid #dce1e7;
+    border-radius: 6px;
+}
+
 </style>
 </head>
 <body>
@@ -243,6 +250,19 @@ input::placeholder, textarea::placeholder { color: #8395ac; }
                         <option value="kubernetes">Live Kubernetes Diagnostics</option>
                     </select>
                 </div>
+                <label for="ai-provider">AI Mode</label>
+
+<p>
+    <select id="ai-provider">
+        <option value="rules">
+            Offline Rule-Based Assistant
+        </option>
+
+        <option value="local_llm">
+            Local Generative AI - Ollama
+        </option>
+    </select>
+</p>
                 <div>
                     <div class="question-label"><label for="ai-question">Your question</label><span id="question-count">0/500</span></div>
                     <textarea id="ai-question" rows="3" maxlength="500" placeholder="Ask an infrastructure troubleshooting question..." required></textarea>
@@ -255,6 +275,7 @@ input::placeholder, textarea::placeholder { color: #8395ac; }
                 <div class="actions">
                     <button type="submit"><span class="spinner" aria-hidden="true"></span><span class="idle-label">Investigate</span><span class="busy-label">Investigating</span></button>
                 </div>
+
             </form>
             <pre id="ai-answer" role="status" aria-live="polite" aria-atomic="true" hidden></pre>
         </section>
@@ -587,6 +608,9 @@ input::placeholder, textarea::placeholder { color: #8395ac; }
         const generation = sessionGeneration;
         const question = document.getElementById("ai-question").value.trim();
         const source = document.getElementById("ai-source").value;
+        const provider = document
+    .getElementById("ai-provider")
+    .value;
         const answer = document.getElementById("ai-answer");
         const button = this.querySelector("button[type=submit]");
         if (button.disabled) return;
@@ -615,7 +639,11 @@ input::placeholder, textarea::placeholder { color: #8395ac; }
                     "Content-Type": "application/json",
                     "Authorization": "Bearer " + requestToken
                 },
-                body: JSON.stringify({question, source}),
+                body: JSON.stringify({
+    question: question,
+    source: source,
+    provider: provider
+}),
                 signal: controller.signal
             });
 
@@ -673,7 +701,28 @@ input::placeholder, textarea::placeholder { color: #8395ac; }
                 );
             }
 
-            if (result.limitations) lines.push("", result.limitations);
+            if (result.limitations) lines.push("", "AI MODE: " + result.mode);
+
+if (result.llm_explanation) {
+
+    lines.push(
+        "",
+        "LOCAL AI EXPLANATION:",
+        "Model: " + result.llm_model,
+        "",
+        result.llm_explanation
+    );
+
+} else if (result.llm_status) {
+
+    lines.push(
+        "",
+        "Local AI status: " + result.llm_status,
+        "Using rule-based diagnostic results."
+    );
+}
+
+lines.push("", result.limitations);
             answer.dataset.state = "complete";
             answer.textContent = lines.join("\n");
 
