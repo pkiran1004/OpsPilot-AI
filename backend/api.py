@@ -1,11 +1,14 @@
-from contextlib import asynccontextmanager
 from pathlib import Path
-from backend.ai_api import router as ai_router
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException, Depends, Query
+from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
+
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
+
 from backend.system_info import get_system_info
 from backend.cpu_monitor import get_cpu_info
 from backend.memory_monitor import get_memory_info
@@ -18,13 +21,9 @@ from backend.health_analyzer import analyze_health
 
 from backend.database import get_db, init_db
 
-from backend.incident_api import (
-    router as incident_router
-)
-
-from backend.kubernetes_api import (
-    router as kubernetes_router
-)
+from backend.ai_api import router as ai_router
+from backend.incident_api import router as incident_router
+from backend.kubernetes_api import router as kubernetes_router
 
 from backend.auth import (
     router as auth_router,
@@ -53,10 +52,12 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+
 app.include_router(auth_router)
 app.include_router(kubernetes_router)
-app.include_router(ai_router)   
+app.include_router(ai_router)
 app.include_router(incident_router)
+
 
 @app.get("/")
 def root():
@@ -148,6 +149,7 @@ def uptime():
     dependencies=[Depends(get_current_user)]
 )
 def diagnostics():
+
     report = get_diagnostics()
 
     report["health_analysis"] = analyze_health(report)
@@ -157,6 +159,7 @@ def diagnostics():
 
 @app.get("/dashboard", include_in_schema=False)
 def dashboard():
+
     dashboard_path = (
         Path(__file__).resolve().parents[1]
         / "frontend"
@@ -171,7 +174,9 @@ def dashboard():
     status_code=201,
     dependencies=[Depends(operator_required)]
 )
-def create_history(db: Session = Depends(get_db)):
+def create_history(
+    db: Session = Depends(get_db)
+):
 
     report = get_diagnostics()
 
@@ -221,14 +226,17 @@ def diagnostic_record(
         record,
         include_report=True
     )
+
+
 @app.get("/ready")
-def readiness(db: Session = Depends(get_db)):
+def readiness(
+    db: Session = Depends(get_db)
+):
 
     try:
         db.execute(text("SELECT 1"))
 
     except SQLAlchemyError:
-
         raise HTTPException(
             status_code=503,
             detail="Database unavailable"
@@ -237,3 +245,25 @@ def readiness(db: Session = Depends(get_db)):
     return {
         "status": "ready"
     }
+
+
+# React dashboard configuration
+
+react_dist = (
+    Path(__file__).resolve().parents[1]
+    / "frontend"
+    / "react-app"
+    / "dist"
+)
+
+
+if react_dist.is_dir():
+
+    app.mount(
+        "/ui",
+        StaticFiles(
+            directory=str(react_dist),
+            html=True
+        ),
+        name="react_dashboard"
+    )

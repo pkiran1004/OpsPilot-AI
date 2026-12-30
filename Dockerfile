@@ -1,3 +1,14 @@
+FROM node:24-alpine AS frontend-build
+
+WORKDIR /ui
+
+COPY frontend/react-app/package*.json ./
+
+RUN npm ci
+
+COPY frontend/react-app/ ./
+
+RUN npm run build
 FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -23,6 +34,9 @@ COPY --chown=10001:10001 frontend ./frontend
 
 COPY --chown=10001:10001 tests ./tests
 
+COPY --from=frontend-build --chown=10001:10001 \
+    /ui/dist /app/frontend/react-app/dist
+    
 USER 10001:10001
 
 EXPOSE 8000

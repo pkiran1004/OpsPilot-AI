@@ -41,6 +41,9 @@ kubeconfig.yaml
 .DS_Store
 Thumbs.db
 
+node_modules/
+dist/
+*.tar
 
 # Diagnostic reports
 reports/
