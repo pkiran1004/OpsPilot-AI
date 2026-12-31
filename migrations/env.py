@@ -2,9 +2,8 @@ from logging.config import fileConfig
 
 from alembic import context
 
+from backend import models  # noqa: F401 - register ORM models in Base.metadata
 from backend.database import Base, engine
-from backend import models
-
 
 config = context.config
 

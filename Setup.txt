@@ -40,9 +40,10 @@ Swagger: http://127.0.0.1:8001/docs
 Service telemetry: http://127.0.0.1:8001/metrics
 
 To use a different port, add OPSPILOT_PORT=8006 to .env, then:
-  docker compose up -d --build --wait
+  docker compose build --pull
+  docker compose up -d --wait
 Use http://127.0.0.1:8006/ui/ instead. Keep bindings local.
-Update: git pull --ff-only origin main; docker compose up -d --build --wait
+Update: git pull --ff-only origin main; docker compose build --pull; docker compose up -d --wait
 Stop: docker compose down
 Never use docker compose down -v unless you intentionally want data deleted.
 Linux/WSL equivalent: bash scripts/setup.sh
@@ -261,14 +262,19 @@ Open http://127.0.0.1:8007/ui/. Do not also Helm-install same release there.
 -----------------------
 Native PowerShell:
   .\.venv\Scripts\python.exe -m compileall -q backend tests
-  $env:OPSPILOT_DB_PATH = "$env:TEMP\opspilot-test.db"
+  .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+  .\.venv\Scripts\python.exe -m pip check
+  .\.venv\Scripts\python.exe -m ruff check --isolated --select F backend tests migrations
   .\.venv\Scripts\python.exe -m pytest -q
-  Remove-Item Env:OPSPILOT_DB_PATH
   cd frontend/react-app
   npm ci
   npm run lint
   npm run build
   cd ../..
+Tests automatically use isolated temporary SQLite and disabled live integrations.
+Run tests in native environment/CI, not in the lean runtime container.
+For offline CLI diagnostics: python -m backend.main
+The old /dashboard URL redirects to /ui/.
 Port occupied: choose alternate port; inspect Get-NetTCPConnection
 -LocalPort 8005 -ErrorAction SilentlyContinue. Do not terminate unknown
 processes. Stop your own port-forward/Uvicorn in its own terminal.

@@ -1,5 +1,6 @@
-import psutil
 import socket
+
+import psutil
 
 
 def get_network_info():
@@ -38,11 +39,3 @@ def get_network_info():
         "packets_sent": counters.packets_sent,
         "packets_received": counters.packets_recv
     }
-
-
-def main():
-    print(get_network_info())
-
-
-if __name__ == "__main__":
-    main()

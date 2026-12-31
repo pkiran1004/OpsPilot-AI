@@ -21,30 +21,3 @@ def get_cpu_info():
     }
 
     return cpu_info
-
-def get_cpu_recommendation(health_status):
-    if health_status == "CRITICAL":
-        return "Investigate high CPU-consuming processes"
-    elif health_status == "WARNING":
-        return "Investigate resource utilization"
-    else:
-        return "Your CPU is performing well."
-    
-def main():
-    information = get_cpu_info()
-
-    print("=" * 60)
-    print("OPSPILOT AI - CPU MONITORING")
-    print("=" * 60)
-
-    for key, value in information.items():
-        print(f"{key.replace('_', ' ').title()}: {value}")
-
-    recommendation = get_cpu_recommendation(information["health_status"])
-    print(f"Recommendation: {recommendation}")
-
-    print("=" * 60)
-
-
-if __name__ == "__main__":
-    main()

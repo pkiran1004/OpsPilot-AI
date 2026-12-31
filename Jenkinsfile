@@ -9,7 +9,6 @@ pipeline {
         buildDiscarder(logRotator(numToKeepStr: '15'))
     }
     environment {
-        OPSPILOT_DB_PATH = "${WORKSPACE}/.jenkins-test.db"
         IMAGE_TAG = "opspilot-ai:jenkins-${BUILD_NUMBER}"
     }
     stages {
@@ -18,7 +17,8 @@ pipeline {
             parallel {
                 stage('Backend') {
                     steps {
-                        sh 'python3 -m venv .venv-ci && .venv-ci/bin/pip install -r requirements.txt'
+                        sh 'python3 -m venv .venv-ci && .venv-ci/bin/pip install -r requirements-dev.txt'
+                        sh '.venv-ci/bin/python -m pip check && .venv-ci/bin/python -m ruff check --isolated --select F backend tests migrations'
                         sh '.venv-ci/bin/python -m pytest -q --junitxml=pytest-results.xml'
                     }
                     post { always { junit allowEmptyResults: true, testResults: 'pytest-results.xml' } }
@@ -28,7 +28,7 @@ pipeline {
                 }
             }
         }
-        stage('Build image') { steps { sh 'docker build -t "$IMAGE_TAG" .' } }
+        stage('Build image') { steps { sh 'docker build --pull -t "$IMAGE_TAG" .' } }
         stage('Smoke test') {
             steps {
                 sh '''
@@ -56,7 +56,7 @@ pipeline {
     }
     post {
         always {
-            sh 'rm -f opspilot-ci.tar .jenkins-test.db .jenkins-test.db-shm .jenkins-test.db-wal'
+            sh 'rm -f opspilot-ci.tar'
         }
     }
 }

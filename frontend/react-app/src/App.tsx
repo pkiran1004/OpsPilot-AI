@@ -72,7 +72,6 @@ type AIResponse = {
   llm_explanation?: string
   retrieval_method?: string
   llm_status?: string
-  knowledge?: unknown[]
 }
 
 const pages: Page[] = [
@@ -169,11 +168,15 @@ export default function App() {
     setHistoryDetail(null)
     setAnswer(null)
     setQuestion('')
+    setSource('knowledge')
+    setProvider('rules')
+    setRetrieval('keyword')
     setCloudReport(null)
     setCloudArchive(null)
     setPage('Overview')
     setIncidentFilter('All')
     setPodSearch('')
+    setError('')
   }, [])
 
   async function run(action: () => Promise<void>) {
@@ -237,6 +240,7 @@ export default function App() {
       const config = await api<Integrations>('/api/v1/operations/integrations', token)
       setIntegrations(config)
       if (next === 'Overview') {
+        setDiagnostics(null)
         setDiagnostics(await api<Diagnostics>(
           '/api/v1/diagnostics', token,
         ))
@@ -244,18 +248,22 @@ export default function App() {
 
       if (next === 'Kubernetes') {
         setKubernetes(null)
-        if (config.kubernetes !== 'disabled') setKubernetes(await api<KubernetesReport>(
+        if (['local', 'incluster'].includes(config.kubernetes)) setKubernetes(await api<KubernetesReport>(
           '/api/v1/kubernetes/report', token,
         ))
       }
 
       if (next === 'Incidents') {
+        setSelected(null)
+        setDetail(null)
+        setTimeline(null)
         setIncidents(await api<Incident[]>(
           '/api/v1/incidents/?limit=20&offset=0', token,
         ))
       }
 
       if (next === 'History') {
+        setHistoryDetail(null)
         setHistory(await api<History[]>(
           '/api/v1/history?limit=20&offset=0', token,
         ))
@@ -264,7 +272,7 @@ export default function App() {
   setCloudReport(null)
   setCloudArchive(null)
 
-  if (config.aws !== 'disabled') setCloudReport(await api<AWSReport>(
+  if (['demo', 'live'].includes(config.aws)) setCloudReport(await api<AWSReport>(
     '/api/v1/aws/report',
     token,
   ))
@@ -502,7 +510,7 @@ export default function App() {
 
         {page === 'Service Health' && <ServiceHealth token={token} refreshKey={refreshKey} onExpired={logout} />}
         {page === 'Pipeline' && <PipelineAnalyzer token={token} onExpired={logout} />}
-        {page === 'Runbooks' && <Runbooks token={token} onExpired={logout} />}
+        {page === 'Runbooks' && <Runbooks token={token} refreshKey={refreshKey} onExpired={logout} />}
 
         {page === 'Kubernetes' && !kubernetes && !busy && <section className="panel"><h2>Connect a Kubernetes cluster</h2><p className="muted">Kubernetes monitoring is disabled or unavailable. Use the Helm deployment for namespace-scoped access, or configure a trusted local kubeconfig. See Setup.txt.</p></section>}
         {page === 'Kubernetes' && kubernetes && (

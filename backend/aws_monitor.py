@@ -1,13 +1,13 @@
 import json
 import os
 import re
-
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import boto3
-
 from botocore.config import Config
+
+from backend.config import PROJECT_NAME, PROJECT_VERSION
 
 
 class AWSConfigurationError(RuntimeError):
@@ -203,7 +203,7 @@ def collect_live_report(ec2, cloudwatch, region):
             break
 
     return {
-        "application": "OpsPilot AI",
+        "application": PROJECT_NAME,
         "mode": "live",
         "region": region,
         "generated_at": now.isoformat(),
@@ -244,7 +244,7 @@ def demo_report():
     ]
 
     return {
-        "application": "OpsPilot AI",
+        "application": PROJECT_NAME,
         "mode": "demo",
         "region": aws_region(),
         "generated_at": datetime.now(
@@ -303,8 +303,8 @@ def upload_summary(s3, bucket, owner, report):
         )
 
     sanitized = {
-        "application": "OpsPilot AI",
-        "version": "1.0.0",
+        "application": PROJECT_NAME,
+        "version": PROJECT_VERSION,
         "mode": "live",
         "region": report["region"],
         "generated_at": report["generated_at"],

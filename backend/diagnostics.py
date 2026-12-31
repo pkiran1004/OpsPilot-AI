@@ -1,11 +1,12 @@
 from datetime import datetime, timezone
 
-from backend.system_info import get_system_info
+from backend.config import PROJECT_NAME, PROJECT_VERSION
 from backend.cpu_monitor import get_cpu_info
-from backend.memory_monitor import get_memory_info
 from backend.disk_monitor import get_disk_info
+from backend.memory_monitor import get_memory_info
 from backend.network_monitor import get_network_info
 from backend.process_monitor import get_process_info
+from backend.system_info import get_system_info
 from backend.uptime_monitor import get_uptime_info
 
 
@@ -25,8 +26,8 @@ def safe_collect(function):
 
 def get_diagnostics():
     return {
-        "application": "OpsPilot AI",
-        "version": "1.0.0",
+        "application": PROJECT_NAME,
+        "version": PROJECT_VERSION,
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "system": safe_collect(get_system_info),
         "cpu": safe_collect(get_cpu_info),

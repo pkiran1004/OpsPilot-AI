@@ -1,7 +1,7 @@
-import os
 import json
-from kubernetes import client, config
+import os
 
+from kubernetes import client, config
 
 RECOMMENDATIONS = {
     "CrashLoopBackOff":
@@ -82,7 +82,7 @@ def classify_pod(phase, ready, containers):
                     "Review the previous memory-related termination."
             })
 
-    if phase == "Failed" and not findings:
+    if phase == "Failed" and not any(f["severity"] == "CRITICAL" for f in findings):
 
         findings.append({
             "severity": "CRITICAL",
@@ -181,11 +181,13 @@ def summarize_pod(pod):
     }
 
 
+def kube_mode():
+    return os.getenv("OPSPILOT_KUBE_MODE", "disabled").strip().lower()
+
+
 def get_kubernetes_report():
 
-    mode = os.getenv(
-        "OPSPILOT_KUBE_MODE", "disabled"
-    )
+    mode = kube_mode()
 
     namespace = os.getenv(
         "OPSPILOT_KUBE_NAMESPACE", "opspilot"
@@ -205,16 +207,21 @@ def get_kubernetes_report():
             "OPSPILOT_KUBE_CONFIG_JSON", ""
         )
 
+        context = os.getenv("OPSPILOT_KUBE_CONTEXT") or None
         if kube_config:
+            parsed = json.loads(kube_config)
+            if not isinstance(parsed, dict):
+                raise ValueError("Kubernetes configuration must be an object")
             config.load_kube_config_from_dict(
-                json.loads(kube_config),
+                parsed,
+                context=context,
                 client_configuration=configuration,
                 persist_config=False
             )
         else:
             config.load_kube_config(
                 config_file=os.getenv("KUBECONFIG") or None,
-                context=os.getenv("OPSPILOT_KUBE_CONTEXT") or None,
+                context=context,
                 client_configuration=configuration,
                 persist_config=False
             )

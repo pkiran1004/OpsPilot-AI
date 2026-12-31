@@ -64,7 +64,7 @@ export function PipelineAnalyzer({ token, onExpired }: { token: string; onExpire
       <form onSubmit={e => { e.preventDefault(); void analyze() }}>
         <label>Sanitized pipeline logs<textarea rows={12} value={log} onChange={e => setLog(e.target.value)} maxLength={100000} required placeholder="Paste a sanitized build or deployment log…" /></label>
         <p className="muted">Remove credentials and confidential data before pasting. Analysis runs on your OpsPilot backend; original log lines are never included in the output.</p>
-        <div className="actions"><button disabled={busy || !log.trim()}>{busy ? 'Analyzing…' : 'Analyze failure'}</button><button className="secondary" type="button" disabled={busy} onClick={() => { setLog('Build started\nERROR: Module not found: example-package\nError: Permission denied\nDeployment failed\n'); setResult(null) }}>Load sample</button><button className="secondary" type="button" disabled={busy} onClick={() => { setLog(''); setResult(null); setError('') }}>Clear</button></div>
+        <div className="actions"><button disabled={busy || !log.trim()}>{busy ? 'Analyzing…' : 'Analyze failure'}</button><button className="secondary" type="button" disabled={busy} onClick={() => { setLog('Build started\nERROR: Module not found: example-package\nError: Permission denied\nDeployment failed\n'); setResult(null); setError('') }}>Load sample</button><button className="secondary" type="button" disabled={busy} onClick={() => { setLog(''); setResult(null); setError('') }}>Clear</button></div>
       </form>{error && <div className="error" role="alert">{error}</div>}
     </section>
     {result && <section className="panel"><div className="panel-heading"><div><h2>Investigation results</h2><p>{result.line_count} lines inspected · {result.mode}</p></div><button className="secondary" onClick={() => downloadJson('pipeline-analysis.json', result)}>Export JSON</button></div><p>{result.summary}</p>
@@ -73,19 +73,20 @@ export function PipelineAnalyzer({ token, onExpired }: { token: string; onExpire
   </>
 }
 
-export function Runbooks({ token, onExpired }: { token: string; onExpired: () => void }) {
+export function Runbooks({ token, refreshKey, onExpired }: { token: string; refreshKey: number; onExpired: () => void }) {
   const [items, setItems] = useState<Runbook[]>([])
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [loadedKey, setLoadedKey] = useState<number | null>(null)
+  const loading = loadedKey !== refreshKey
   useEffect(() => {
     let active = true
     api<Runbook[]>('/api/v1/operations/runbooks', token)
-      .then(r => { if (active) setItems(r) })
+      .then(r => { if (active) { setItems(r); setError('') } })
       .catch(e => { if (active) { if (e instanceof ApiError && e.status === 401) onExpired(); else setError(String(e.message)) } })
-      .finally(() => { if (active) setLoading(false) })
+      .finally(() => { if (active) setLoadedKey(refreshKey) })
     return () => { active = false }
-  }, [token, onExpired])
+  }, [token, refreshKey, onExpired])
   const filtered = items.filter(item => [item.id, item.title, ...item.keywords].join(' ').toLowerCase().includes(query.toLowerCase()))
   return <section className="panel"><div className="panel-heading"><div><h2>Operational runbooks</h2><p>Search troubleshooting guidance included in the local knowledge base.</p></div><span className="status">{filtered.length} runbooks</span></div>
     <input aria-label="Search runbooks" placeholder="Search CPU, memory, Kubernetes…" value={query} onChange={e => setQuery(e.target.value)} />
@@ -106,7 +107,7 @@ export function ServiceHealth({token, refreshKey, onExpired}: {token: string; re
       setReady(readiness.status === 'fulfilled' ? readiness.value.status : 'Unavailable')
       if (result.status === 'fulfilled') { setRows(result.value.routes); setError(''); setLoaded(true) }
       else if (result.reason instanceof ApiError && result.reason.status === 401) onExpired()
-      else setError(result.reason instanceof Error ? result.reason.message : 'Service metrics unavailable')
+      else { setRows([]); setLoaded(false); setError(result.reason instanceof Error ? result.reason.message : 'Service metrics unavailable') }
     })
     return () => { active = false }
   }, [token, refreshKey, onExpired])
@@ -123,7 +124,7 @@ export function ServiceHealth({token, refreshKey, onExpired}: {token: string; re
       <div className="panel"><span>Mean latency</span><h2>{observations ? (latency/observations*1000).toFixed(1)+' ms' : '—'}</h2></div>
     </div>
     <section className="panel"><div className="panel-heading"><div><h2>API route telemetry</h2><p>Current API process · counters reset on restart</p></div><button className="secondary" disabled={!loaded} onClick={() => downloadJson('service-metrics.json', rows)}>Export JSON</button></div>
-      {rows.length ? <div className="table-wrap"><table><thead><tr><th>Route</th><th>Requests</th><th>5xx</th><th>Mean latency</th></tr></thead><tbody>{rows.map(r => <tr key={r.route}><td className="mono">{r.route}</td><td>{r.requests}</td><td>{r.errors}</td><td>{r.observations ? (r.duration_seconds/r.observations*1000).toFixed(1)+' ms' : '—'}</td></tr>)}</tbody></table></div> : <div className="empty-state">{loaded ? 'No completed requests recorded.' : 'Loading service metrics…'}</div>}
+      {rows.length ? <div className="table-wrap"><table><thead><tr><th>Route</th><th>Requests</th><th>5xx</th><th>Mean latency</th></tr></thead><tbody>{rows.map(r => <tr key={r.route}><td className="mono">{r.route}</td><td>{r.requests}</td><td>{r.errors}</td><td>{r.observations ? (r.duration_seconds/r.observations*1000).toFixed(1)+' ms' : '—'}</td></tr>)}</tbody></table></div> : <div className="empty-state">{error ? 'Service metrics unavailable.' : loaded ? 'No completed requests recorded.' : 'Loading service metrics…'}</div>}
     </section>
     <section className="panel"><h2>Time-series monitoring</h2><p className="muted">Prometheus and Grafana are optional local services. Start the monitoring Compose profile using Setup.txt. The provisioned dashboard provides rates, p95 latency, error ratio and scrape availability.</p><div className="actions"><a className="external-link" href="/metrics" target="_blank" rel="noreferrer">Prometheus exposition ↗</a><a className="external-link" href="/docs" target="_blank" rel="noreferrer">API documentation ↗</a></div></section>
   </>

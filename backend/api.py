@@ -1,46 +1,33 @@
-from pathlib import Path
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Depends, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, JSONResponse
-
-from sqlalchemy.orm import Session
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
-from backend.aws_api import router as aws_router
-from backend.operations_api import router as operations_router
-from backend.metrics import install_metrics
-
-from backend.system_info import get_system_info
-from backend.cpu_monitor import get_cpu_info
-from backend.memory_monitor import get_memory_info
-from backend.disk_monitor import get_disk_info
-from backend.network_monitor import get_network_info
-from backend.process_monitor import get_process_info
-from backend.uptime_monitor import get_uptime_info
-from backend.diagnostics import get_diagnostics
-from backend.health_analyzer import analyze_health
-
-from backend.database import get_db, init_db
+from sqlalchemy.orm import Session
 
 from backend.ai_api import router as ai_router
+from backend.auth import get_current_user, operator_required
+from backend.auth import router as auth_router
+from backend.aws_api import router as aws_router
+from backend.config import BASE_DIR, PROJECT_NAME, PROJECT_VERSION
+from backend.cpu_monitor import get_cpu_info
+from backend.database import get_db, init_db
+from backend.diagnostics import get_diagnostics
+from backend.disk_monitor import get_disk_info
+from backend.health_analyzer import analyze_health
+from backend.history import get_history, get_record, save_diagnostic, serialize_record
 from backend.incident_api import router as incident_router
 from backend.kubernetes_api import router as kubernetes_router
-
-from backend.auth import (
-    router as auth_router,
-    get_current_user,
-    operator_required
-)
-
-from backend.history import (
-    save_diagnostic,
-    get_history,
-    get_record,
-    serialize_record
-)
+from backend.memory_monitor import get_memory_info
+from backend.metrics import install_metrics
+from backend.network_monitor import get_network_info
+from backend.operations_api import router as operations_router
+from backend.process_monitor import get_process_info
+from backend.system_info import get_system_info
+from backend.uptime_monitor import get_uptime_info
 
 
 @asynccontextmanager
@@ -50,9 +37,9 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="OpsPilot AI",
+    title=PROJECT_NAME,
     description="Infrastructure Diagnostic and Automation API",
-    version="1.0.0",
+    version=PROJECT_VERSION,
     lifespan=lifespan
 )
 
@@ -79,10 +66,11 @@ app.include_router(operations_router)
 @app.get("/")
 def root():
     return {
-        "application": "OpsPilot AI",
-        "version": "1.0.0",
+        "application": PROJECT_NAME,
+        "version": PROJECT_VERSION,
         "status": "running",
-        "documentation": "/docs"
+        "documentation": "/docs",
+        "dashboard": "/ui/"
     }
 
 
@@ -176,14 +164,8 @@ def diagnostics():
 
 @app.get("/dashboard", include_in_schema=False)
 def dashboard():
-
-    dashboard_path = (
-        Path(__file__).resolve().parents[1]
-        / "frontend"
-        / "dashboard.html"
-    )
-
-    return FileResponse(dashboard_path)
+    # Maintain compatibility with bookmarks; there is only one UI to maintain.
+    return RedirectResponse("/ui/", status_code=307)
 
 
 @app.post(
@@ -267,7 +249,7 @@ def readiness(
 # React dashboard configuration
 
 react_dist = (
-    Path(__file__).resolve().parents[1]
+    BASE_DIR
     / "frontend"
     / "react-app"
     / "dist"
@@ -284,3 +266,13 @@ if react_dist.is_dir():
         ),
         name="react_dashboard"
     )
+
+else:
+
+    @app.get("/ui", include_in_schema=False)
+    @app.get("/ui/", include_in_schema=False)
+    def missing_dashboard():
+        raise HTTPException(
+            status_code=503,
+            detail="Dashboard not built. Run npm ci and npm run build in frontend/react-app, then restart the API.",
+        )

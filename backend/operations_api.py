@@ -5,13 +5,15 @@ import os
 import re
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from backend.auth import get_current_user
-from backend.database import get_db
+from backend.aws_monitor import aws_mode
+from backend.database import engine, get_db
 from backend.history import get_history
+from backend.kubernetes_monitor import kube_mode
 
 router = APIRouter(
     prefix="/api/v1/operations",
@@ -61,6 +63,8 @@ def analyze_log(log: str) -> dict:
 
 @router.post("/pipeline/analyze")
 def pipeline_analysis(request: LogRequest):
+    if not request.log.strip():
+        raise HTTPException(status_code=422, detail="Provide non-empty pipeline logs")
     return analyze_log(request.log)
 
 
@@ -72,11 +76,24 @@ def percentage(value):
 
 
 def snapshot_point(record):
-    report = record.report or {}
-    cpu = (report.get("cpu") or {}).get("data") or {}
-    memory = (report.get("memory") or {}).get("data") or {}
-    disks = (report.get("disk") or {}).get("data") or []
-    disk_values = [percentage(item.get("usage_percent")) for item in disks]
+    report = record.report if isinstance(record.report, dict) else {}
+
+    def successful_data(name):
+        section = report.get(name)
+        if not isinstance(section, dict) or section.get("status") == "FAILED":
+            return None
+        return section.get("data")
+
+    cpu = successful_data("cpu")
+    memory = successful_data("memory")
+    disks = successful_data("disk")
+    cpu = cpu if isinstance(cpu, dict) else {}
+    memory = memory if isinstance(memory, dict) else {}
+    disk_values = [
+        percentage(item.get("usage_percent"))
+        for item in (disks if isinstance(disks, list) else [])
+        if isinstance(item, dict) and item.get("health_status") != "UNKNOWN"
+    ]
     valid_disks = [value for value in disk_values if value is not None]
     return {
         "id": record.id, "timestamp": record.created_at,
@@ -101,14 +118,14 @@ def runbooks():
 @router.get("/integrations")
 def integrations():
     """Configuration only; does not assert connectivity or disclose credentials."""
-    aws = os.getenv("OPSPILOT_AWS_MODE", "disabled")
-    kube = os.getenv("OPSPILOT_KUBE_MODE", "disabled")
+    aws = aws_mode()
+    kube = kube_mode()
     return {
         "aws": aws if aws in {"disabled", "demo", "live"} else "invalid",
         "kubernetes": kube if kube in {"disabled", "local", "incluster"} else "invalid",
         "llm_enabled": os.getenv("OPSPILOT_LLM_ENABLED", "false").lower() == "true",
         "rag_enabled": os.getenv("OPSPILOT_RAG_ENABLED", "false").lower() == "true",
-        "database": "postgresql" if os.getenv("OPSPILOT_DATABASE_URL", "").startswith("postgresql") else "sqlite",
+        "database": engine.dialect.name,
     }
 
 @router.get("/service")

@@ -1,55 +1,42 @@
-# Python
+# Python & development tools
 __pycache__/
 *.py[cod]
-.venv/
+.venv*/
 venv/
 .pytest_cache/
+.ruff_cache/
 .coverage
+pytest-results.xml
+test-results.xml
 
-# Environment variables and credentials
+# Credentials and local configuration
 .env
 .env.*
 !.env.example
 *.pem
 *.key
+kubeconfig
+kubeconfig.yaml
 
-# Logs
+# Data and generated reports
+data/
+reports/
+backups/
+*.db
+*.db-wal
+*.db-shm
+*.dump
 *.log
 logs/
+*.tar
 
-# Node.js
+# JavaScript build artifacts
 node_modules/
 dist/
 build/
 
-# Terraform
+# Terraform runtime state (the provider lockfile remains tracked)
 .terraform/
-*.tfstate
-*.tfstate.*
-*.tfvars
-*.tfvars.json
-
-# Kubernetes
-kubeconfig
-kubeconfig.yaml
-
-# IDE
-.vscode/
-.idea/
-
-# Operating system
-.DS_Store
-Thumbs.db
-
-*.tar
-
-backups/
-*.dump
-*.db
-
-
-# Terraform
-**/.terraform/
 *.tfstate
 *.tfstate.*
 *.tfvars
@@ -59,30 +46,8 @@ backups/
 crash.log
 crash.*.log
 
-
-# Terraform
-**/.terraform/
-*.tfstate
-*.tfstate.*
-*.tfplan
-*.tfvars
-*.tfvars.json
-crash.log
-crash.*.log
-
-# Credentials and secrets
-.env
-.env.*
-!.env.example
-
-
-# Diagnostic reports
-reports/
-*.db-wal
-*.db-shm
-data/
-
-# CI local artifacts
-.venv-ci/
-pytest-results.xml
-test-results.xml
+# Editors and OS metadata
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

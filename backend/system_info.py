@@ -17,20 +17,3 @@ def get_system_info():
     }
 
     return system_info
-
-
-def main():
-    information = get_system_info()
-
-    print("=" * 60)
-    print("OPSPILOT AI - SYSTEM INFORMATION")
-    print("=" * 60)
-
-    for key, value in information.items():
-        print(f"{key.replace('_', ' ').title()}: {value}")
-
-    print("=" * 60)
-
-
-if __name__ == "__main__":
-    main()

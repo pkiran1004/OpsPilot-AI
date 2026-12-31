@@ -1,9 +1,9 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from backend.api import app
-
-import pytest
 from backend.auth import get_current_user
+
 client = TestClient(app)
 @pytest.fixture(autouse=True)
 def authenticated_api_tests():
@@ -73,3 +73,19 @@ def test_invalid_endpoint():
     response = client.get("/invalid")
 
     assert response.status_code == 404
+
+def test_legacy_dashboard_redirect():
+    response = client.get("/dashboard", follow_redirects=False)
+    assert response.status_code == 307
+    assert response.headers["location"] == "/ui/"
+
+
+def test_dashboard_built_or_explains_missing_build():
+    from backend.api import react_dist
+    response = client.get("/ui/")
+    if react_dist.is_dir():
+        assert response.status_code == 200
+        assert "OpsPilot AI" in response.text
+    else:
+        assert response.status_code == 503
+        assert "npm run build" in response.json()["detail"]

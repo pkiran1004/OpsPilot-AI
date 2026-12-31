@@ -27,14 +27,3 @@ def get_memory_info():
         "swap_usage_percent": swap.percent,
         "health_status": get_memory_health(memory.percent)
     }
-
-
-def main():
-    information = get_memory_info()
-
-    for key, value in information.items():
-        print(f"{key}: {value}")
-
-
-if __name__ == "__main__":
-    main()

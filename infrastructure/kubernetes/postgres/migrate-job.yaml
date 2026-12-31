@@ -20,7 +20,7 @@ spec:
 
       containers:
         - name: migration
-          image: opspilot-ai:1.0.0-postgres
+          image: opspilot-ai:1.0.0-aws
           imagePullPolicy: Never
           workingDir: /app
 

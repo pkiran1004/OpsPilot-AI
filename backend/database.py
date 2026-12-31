@@ -3,6 +3,7 @@ from pathlib import Path
 
 from sqlalchemy import create_engine, inspect
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
+
 from backend.config import DATABASE_PATH
 
 
@@ -60,7 +61,7 @@ def get_db():
 
 
 def init_db():
-    from backend import models
+    from backend import models  # noqa: F401 - register ORM models in Base.metadata
 
     if engine.dialect.name == "sqlite":
         Base.metadata.create_all(bind=engine)

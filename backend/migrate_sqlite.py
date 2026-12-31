@@ -1,20 +1,12 @@
 import sqlite3
 import sys
-
 from datetime import datetime, timezone
 from pathlib import Path
 
-from sqlalchemy import (
-    create_engine,
-    inspect,
-    select,
-    func,
-    text,
-    URL
-)
+from sqlalchemy import URL, create_engine, func, inspect, select, text
 
+from backend import models  # noqa: F401 - register ORM models in Base.metadata
 from backend.database import Base, engine
-from backend import models
 
 
 def migrate(source_file):

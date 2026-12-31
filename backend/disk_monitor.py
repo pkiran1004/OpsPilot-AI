@@ -39,12 +39,3 @@ def get_disk_info():
             })
 
     return disks
-
-
-def main():
-    for disk in get_disk_info():
-        print(disk)
-
-
-if __name__ == "__main__":
-    main()

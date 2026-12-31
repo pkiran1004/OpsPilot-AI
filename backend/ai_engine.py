@@ -1,19 +1,18 @@
 import json
 import re
-
-from pathlib import Path
 from datetime import datetime, timezone
-
-from backend.diagnostics import safe_collect
-from backend.cpu_monitor import get_cpu_info
-from backend.memory_monitor import get_memory_info
-from backend.disk_monitor import get_disk_info
-from backend.kubernetes_monitor import get_kubernetes_report
+from pathlib import Path
 
 from kubernetes.client.exceptions import ApiException
 from kubernetes.config.config_exception import ConfigException
 from urllib3.exceptions import HTTPError
 
+from backend.config import PROJECT_NAME, PROJECT_VERSION
+from backend.cpu_monitor import get_cpu_info
+from backend.diagnostics import safe_collect
+from backend.disk_monitor import get_disk_info
+from backend.kubernetes_monitor import get_kubernetes_report
+from backend.memory_monitor import get_memory_info
 
 KNOWLEDGE_FILE = (
     Path(__file__).resolve().parent
@@ -152,7 +151,8 @@ def get_cluster_observations():
         ConfigException,
         RuntimeError,
         HTTPError,
-        OSError
+        OSError,
+        ValueError,
     ):
 
         return [{
@@ -268,8 +268,8 @@ def ask_assistant(question, source="knowledge"):
         )
 
     return {
-        "application": "OpsPilot AI",
-        "version": "1.0.0",
+        "application": PROJECT_NAME,
+        "version": PROJECT_VERSION,
         "mode": "offline-rule-based",
         "timestamp": datetime.now(
             timezone.utc

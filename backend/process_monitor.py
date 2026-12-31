@@ -10,11 +10,14 @@ def get_process_info(limit=10):
         try:
             info = process.info
 
+            if info["memory_percent"] is None:
+                continue
+
             processes.append({
                 "pid": info["pid"],
                 "name": info["name"],
                 "memory_percent": round(
-                    info["memory_percent"] or 0, 2
+                    info["memory_percent"], 2
                 ),
                 "status": info["status"]
             })
@@ -32,12 +35,3 @@ def get_process_info(limit=10):
     )
 
     return processes[:limit]
-
-
-def main():
-    for process in get_process_info():
-        print(process)
-
-
-if __name__ == "__main__":
-    main()

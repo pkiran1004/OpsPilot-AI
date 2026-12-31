@@ -1,0 +1,12 @@
+-r requirements.txt
+
+# Test and static-analysis tools, not installed in the runtime image.
+iniconfig==2.3.1
+pluggy==1.7.0
+Pygments==2.21.1
+pytest==9.2.0
+ruff==0.17.8
+# Starlette's supported test transport (runtime AI clients still use httpx).
+httpx2==2.18.4
+httpcore2==2.18.4
+truststore==0.10.5

@@ -1,5 +1,6 @@
-import psutil
 from datetime import datetime, timezone
+
+import psutil
 
 
 def get_uptime_info():
@@ -18,11 +19,3 @@ def get_uptime_info():
         "uptime_seconds": int(uptime.total_seconds()),
         "uptime": str(uptime).split(".")[0]
     }
-
-
-def main():
-    print(get_uptime_info())
-
-
-if __name__ == "__main__":
-    main()

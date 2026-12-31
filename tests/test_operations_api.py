@@ -76,3 +76,23 @@ def test_integrations_configuration(client, monkeypatch):
     assert result.json()["aws"] == "demo"
     assert result.json()["kubernetes"] == "disabled"
     assert "sensitive-value" not in result.text
+
+
+def test_whitespace_pipeline_rejected(client):
+    assert client.post("/api/v1/operations/pipeline/analyze", json={"log": " \n\t"}).status_code == 422
+
+
+@pytest.mark.parametrize("report", [None, [], {"cpu": [], "memory": {"data": 99}, "disk": {"data": [None, "bad", {"usage_percent": 90, "health_status": "UNKNOWN"}]}}])
+def test_incomplete_or_legacy_snapshot_report(report):
+    record = SimpleNamespace(id=2, created_at="2026-01-01", overall_health="UNKNOWN", report=report)
+    point = snapshot_point(record)
+    assert point["cpu"] is None and point["memory"] is None and point["disk"] is None
+
+
+def test_integration_modes_match_collectors(client, monkeypatch):
+    monkeypatch.setenv("OPSPILOT_AWS_MODE", " DEMO ")
+    monkeypatch.setenv("OPSPILOT_KUBE_MODE", " LOCAL ")
+    result = client.get("/api/v1/operations/integrations").json()
+    assert result["aws"] == "demo"
+    assert result["kubernetes"] == "local"
+    assert result["database"] == "sqlite"

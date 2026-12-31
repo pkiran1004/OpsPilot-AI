@@ -14,7 +14,7 @@ OpsPilot AI is a DevOps/SRE portfolio application that turns infrastructure obse
 
 The design prioritizes **evidence over speculation, explicit permissions, reproducible troubleshooting and local-first operation**. It does not execute AI-generated commands, change Kubernetes resources, or automatically remediate systems.
 
-**Start here:** [Setup.txt — full Windows, WSL, Docker, Kubernetes, AWS and CI/CD instructions](Setup.txt)
+**Start here:** [Setup.txt — full Windows, WSL, Docker, Kubernetes, AWS and CI/CD instructions](Setup.txt) · [Original learning roadmap](docs/learning-roadmap.md)
 
 [Features](#features) · [Architecture](#architecture) · [Quick start](#quick-start) · [Integrations](#optional-integrations) · [API](#api-reference) · [Testing](#testing-and-quality) · [Security](#security-and-operational-boundaries)
 
@@ -165,7 +165,7 @@ docker compose exec api python -m backend.create_admin
 docker compose ps
 ```
 
-Open **[http://127.0.0.1:8001/ui/](http://127.0.0.1:8001/ui/)**. Choose a unique administrator password of at least 12 characters. If you already created an administrator, use that account. The setup script creates a random signing secret only if `.env` does not exist and preserves existing data. AWS demo is enabled in the fresh environment template; Kubernetes and local models are opt-in. To change the port, set `OPSPILOT_PORT` in `.env`.
+Open **[http://127.0.0.1:8001/ui/](http://127.0.0.1:8001/ui/)**. The older `/dashboard` address redirects to `/ui/`. Choose a unique administrator password of at least 12 characters. If you already created an administrator, use that account. The setup script creates a random signing secret only if `.env` does not exist and preserves existing data. AWS demo is enabled in the fresh environment template; Kubernetes and local models are opt-in. To change the port, set `OPSPILOT_PORT` in `.env`.
 
 ### Native Windows development
 
@@ -176,6 +176,8 @@ powershell -ExecutionPolicy Bypass -File scripts/setup.ps1 -Native
 ```
 
 Open [http://127.0.0.1:8005/ui/](http://127.0.0.1:8005/ui/). Native mode is recommended for direct host telemetry and AWS SSO.
+
+For an offline terminal-only diagnostic report, run `python -m backend.main` after installing the native dependencies. It saves JSON under `reports/`.
 
 ### Linux / WSL / macOS
 
@@ -391,8 +393,7 @@ OpsPilot-AI/
 │   ├── history.py             # Diagnostic persistence
 │   └── models.py              # Database models
 ├── frontend/
-│   ├── dashboard.html         # Legacy UI
-│   └── react-app/             # Main responsive console
+│   └── react-app/             # Single responsive console
 ├── infrastructure/
 │   ├── aws/                   # IAM policy example
 │   ├── kubernetes/            # Raw PostgreSQL deployment and labs
@@ -406,20 +407,24 @@ OpsPilot-AI/
 ├── Jenkinsfile                # Jenkins pipeline
 ├── compose.monitoring.yml     # Optional monitoring stack
 ├── migrations/                # Alembic schema migrations
-├── tests/                     # Backend automated tests
+├── tests/                     # Isolated backend automated tests
+├── docs/learning-roadmap.md   # Original step-by-step study plan
 ├── .github/workflows/         # CI quality gates
 ├── Dockerfile                 # Multi-stage non-root image
 ├── docker-compose.yml         # Local container deployment
 ├── .env.example               # Configuration template
-└── requirements.txt           # Python dependencies
+├── requirements.txt           # Runtime dependency pins
+└── requirements-dev.txt       # Runtime + test/lint dependencies
 ```
 
 ## Testing and quality
 
 ```bash
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
+python -m pip check
+python -m ruff check --isolated --select F backend tests migrations
 python -m pytest -q
-python -m compileall -q backend tests
+python -m compileall -q backend tests migrations
 
 cd frontend/react-app
 npm ci
@@ -429,9 +434,13 @@ npm run build
 
 The automated suite covers authentication and role boundaries, host health, persistence, incidents, Kubernetes classification, AWS demo behavior, local AI fallback, retrieval and operations intelligence. Tests use local/test environments and mocks where appropriate; a successful suite does not imply live AWS, Kubernetes or Ollama connectivity.
 
-CI runs backend, frontend and infrastructure checks on pushes and pull requests, followed by a container smoke test and security gate. The local test suite and build do not prove live cluster/cloud readiness. Reproduce the commands using a disposable database before opening a change.
+CI runs backend, frontend and infrastructure checks on pushes and pull requests, followed by a container smoke test and security gate. The local test suite and build do not prove live cluster/cloud readiness. Tests automatically use a temporary SQLite database and disabled live integrations, even when a local .env specifies PostgreSQL or cloud access. The production image excludes tests, frontend source, pip, setuptools, bundled ensurepip and development tools. Run automated tests in the native development environment or CI.
 
-**Validation of this update:** 77 pytest tests passed; frontend lint and production build passed; an HTTP acceptance run exercised real authentication and incidents/history/system/AWS-demo/AI/metrics endpoints. A headless Chromium smoke test exercised login, snapshots, Overview, Service Health, AWS demo, disabled Kubernetes, Pipeline, AI rules and mobile horizontal-overflow checks. YAML and Grafana JSON parsed successfully. Docker daemon, real Kubernetes, Terraform provider runs, Jenkins, Argo CD and live AWS/Ollama were not available during this validation; their templates/workflows require verification in your own lab. No cloud resources were created.
+**Validation of the repository audit:** 90 pytest tests passed; Python lint, dependency consistency, the production React build and frontend lint passed. A clean runtime-only virtual environment imported the API, Alembic and PostgreSQL driver without pip, pytest or setuptools; the Alembic migration completed against a disposable SQLite database. Workflow and infrastructure YAML parsed successfully. The current browser smoke test passed login, legacy URL redirection, snapshots, Service Health, AWS demo, disabled Kubernetes, Pipeline, AI rules, Runbooks refresh, mobile responsiveness and sign-out.
+
+The preceding GitHub Actions run passed backend, frontend, Helm/Terraform/Ansible checks, and Docker smoke tests; its Trivy gate found five fixable HIGH findings in bundled Python tooling. The multi-stage runtime image has been slimmed to remove that unused tooling. The unchanged HIGH/CRITICAL gate must pass on the rebuilt image before a release is published. Follow [Actions](https://github.com/pkiran1004/OpsPilot-AI/actions) for the latest run.
+
+Previous browser acceptance verified login, diagnostics, snapshots, Service Health, AWS demo, disabled Kubernetes, pipeline analysis, AI rules and mobile responsiveness. Live AWS, actual Kubernetes/Argo CD, Jenkins and Ollama still require your lab environment; no cloud resources were created.
 
 ## Security and operational boundaries
 
